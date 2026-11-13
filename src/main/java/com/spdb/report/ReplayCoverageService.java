@@ -68,7 +68,6 @@ public class ReplayCoverageService {
 
     static String unsentReason(String replayRequired, String latestDate) {
         if (!"是".equals(replayRequired)) return "不回放";
-        return latestDate == null || latestDate.isBlank() || latestDate.compareTo("20260717") <= 0
-                ? "近期无交易" : "待分析";
+        return "近期无交易";
     }
 }

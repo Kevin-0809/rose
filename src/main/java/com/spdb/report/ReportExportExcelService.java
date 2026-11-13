@@ -443,7 +443,7 @@ public class ReportExportExcelService {
                     """, params(batchId), (rs, n) -> new ReplayCoverageRow(rs.getString("batch_id"), rs.getString("tran_code"), rs.getString("tran_name"),
                             rs.getString("business_domain"), rs.getString("new_service_scene_code"), rs.getString("resolved_service_codes"),
                             rs.getString("replay_required"), rs.getString("latest_transaction_date"), rs.getLong("sent_transaction_count"),
-                            rs.getString("coverage_status"), rs.getString("unsent_reason"), rs.getString("owner"), rs.getString("internal_owner")));
+                            rs.getString("coverage_status"), replayUnsentReason(rs.getString("unsent_reason")), rs.getString("owner"), rs.getString("internal_owner")));
         } catch (RuntimeException e) {
             log.debug("回放交易覆盖表不可用，跳过新增Sheet，batchId={}", batchId);
             return;
@@ -454,14 +454,14 @@ public class ReportExportExcelService {
         Map<String, int[]> domainCounts = new TreeMap<>();
         Map<String, int[]> groupCounts = new TreeMap<>();
         for (ReplayCoverageRow row : rows) {
-            accumulateCounts(domainCounts.computeIfAbsent(row.businessDomain() == null ? "" : row.businessDomain(), k -> new int[6]), row);
-            accumulateCounts(groupCounts.computeIfAbsent(groupOf(row.businessDomain()), k -> new int[6]), row);
+            accumulateCounts(domainCounts.computeIfAbsent(row.businessDomain() == null ? "" : row.businessDomain(), k -> new int[4]), row);
+            accumulateCounts(groupCounts.computeIfAbsent(groupOf(row.businessDomain()), k -> new int[4]), row);
         }
-        String[] summaryHeaders = {"业务领域", "全量清单交易数", "本次已发送", "本次未发送", "不回放", "近期无交易", "待分析", "覆盖率"};
+        String[] summaryHeaders = {"业务领域", "全量清单交易数", "本次已发送", "本次未发送", "不回放", "近期无交易", "覆盖率"};
         Row summaryHeader = sheet.createRow(1);
         for (int i = 0; i < summaryHeaders.length; i++) cell(summaryHeader, i, summaryHeaders[i], styles.detailHeader);
         int summaryRow = 2;
-        int[] totalCounts = new int[6];
+        int[] totalCounts = new int[4];
         for (Map.Entry<String, int[]> entry : domainCounts.entrySet()) {
             int[] counts = entry.getValue();
             for (int i = 0; i < counts.length; i++) totalCounts[i] += counts[i];
@@ -469,7 +469,7 @@ public class ReportExportExcelService {
             cell(row, 0, entry.getKey(), styles.rowStyle(summaryRow)); numericCell(row, 1, counts[0], styles.rowStyle(summaryRow));
             numericCell(row, 2, counts[1], styles.rowStyle(summaryRow)); numericCell(row, 3, counts[0] - counts[1], styles.rowStyle(summaryRow));
             numericCell(row, 4, counts[2], styles.rowStyle(summaryRow));
-            numericCell(row, 5, counts[3], styles.rowStyle(summaryRow)); numericCell(row, 6, counts[4], styles.rowStyle(summaryRow)); percentCell(row, 7, rate(counts[1], counts[0]), styles.percentStyle(summaryRow));
+            numericCell(row, 5, counts[3], styles.rowStyle(summaryRow)); percentCell(row, 6, rate(counts[1], counts[0]), styles.percentStyle(summaryRow));
         }
         Row totalRow = sheet.createRow(summaryRow++);
         CellStyle totalStyle = styles.summaryTotalStyle(true);
@@ -479,14 +479,13 @@ public class ReportExportExcelService {
         numericCell(totalRow, 3, totalCounts[0] - totalCounts[1], totalStyle);
         numericCell(totalRow, 4, totalCounts[2], totalStyle);
         numericCell(totalRow, 5, totalCounts[3], totalStyle);
-        numericCell(totalRow, 6, totalCounts[4], totalStyle);
-        percentCell(totalRow, 7, rate(totalCounts[1], totalCounts[0]), styles.summaryTotalPercentStyle(true));
+        percentCell(totalRow, 6, rate(totalCounts[1], totalCounts[0]), styles.summaryTotalPercentStyle(true));
         Row groupTitle = sheet.createRow(summaryRow++);
         cell(groupTitle, 0, "按大组汇总", styles.detailHeader);
-        String[] groupHeaders = {"大组", "全量清单交易数", "本次已发送", "本次未发送", "不回放", "近期无交易", "待分析", "覆盖率"};
+        String[] groupHeaders = {"大组", "全量清单交易数", "本次已发送", "本次未发送", "不回放", "近期无交易", "覆盖率"};
         Row groupHeader = sheet.createRow(summaryRow++);
         for (int i = 0; i < groupHeaders.length; i++) cell(groupHeader, i, groupHeaders[i], styles.detailHeader);
-        int[] groupTotalCounts = new int[6];
+        int[] groupTotalCounts = new int[4];
         for (Map.Entry<String, int[]> entry : groupCounts.entrySet()) {
             int[] counts = entry.getValue();
             for (int i = 0; i < counts.length; i++) groupTotalCounts[i] += counts[i];
@@ -494,7 +493,7 @@ public class ReportExportExcelService {
             cell(row, 0, entry.getKey(), styles.rowStyle(summaryRow)); numericCell(row, 1, counts[0], styles.rowStyle(summaryRow));
             numericCell(row, 2, counts[1], styles.rowStyle(summaryRow)); numericCell(row, 3, counts[0] - counts[1], styles.rowStyle(summaryRow));
             numericCell(row, 4, counts[2], styles.rowStyle(summaryRow));
-            numericCell(row, 5, counts[3], styles.rowStyle(summaryRow)); numericCell(row, 6, counts[4], styles.rowStyle(summaryRow)); percentCell(row, 7, rate(counts[1], counts[0]), styles.percentStyle(summaryRow));
+            numericCell(row, 5, counts[3], styles.rowStyle(summaryRow)); percentCell(row, 6, rate(counts[1], counts[0]), styles.percentStyle(summaryRow));
         }
         Row groupTotalRow = sheet.createRow(summaryRow++);
         CellStyle groupTotalStyle = styles.summaryTotalStyle(true);
@@ -504,8 +503,7 @@ public class ReportExportExcelService {
         numericCell(groupTotalRow, 3, groupTotalCounts[0] - groupTotalCounts[1], groupTotalStyle);
         numericCell(groupTotalRow, 4, groupTotalCounts[2], groupTotalStyle);
         numericCell(groupTotalRow, 5, groupTotalCounts[3], groupTotalStyle);
-        numericCell(groupTotalRow, 6, groupTotalCounts[4], groupTotalStyle);
-        percentCell(groupTotalRow, 7, rate(groupTotalCounts[1], groupTotalCounts[0]), styles.summaryTotalPercentStyle(true));
+        percentCell(groupTotalRow, 6, rate(groupTotalCounts[1], groupTotalCounts[0]), styles.summaryTotalPercentStyle(true));
         int headerRow = summaryRow + 1;
         Row title = sheet.createRow(headerRow - 1); cell(title, 0, "交易码明细", styles.detailHeader);
         Row header = sheet.createRow(headerRow); header.setHeightInPoints(24f);
@@ -525,12 +523,15 @@ public class ReportExportExcelService {
         for (int i = 0; i < headers.length; i++) sheet.setColumnWidth(i, i == 1 || i == 4 || i == 9 ? 5200 : 3600);
     }
 
+    private static String replayUnsentReason(String reason) {
+        return "待分析".equals(reason) ? "近期无交易" : reason;
+    }
+
     private static void accumulateCounts(int[] counts, ReplayCoverageRow row) {
         counts[0]++;
         if (row.sentTransactionCount() > 0) counts[1]++;
         else if ("不回放".equals(row.unsentReason())) counts[2]++;
         else if ("近期无交易".equals(row.unsentReason())) counts[3]++;
-        else if ("待分析".equals(row.unsentReason())) counts[4]++;
     }
 
     private static String groupOf(String businessDomain) {

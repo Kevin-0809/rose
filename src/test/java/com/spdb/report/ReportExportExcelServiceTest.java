@@ -260,8 +260,16 @@ class ReportExportExcelServiceTest {
             assertNumericCell(coverage.getRow(8), 1, 2L);
             assertNumericCell(coverage.getRow(8), 2, 1L);
             assertNumericCell(coverage.getRow(8), 3, 1L);
-            assertNumericCell(coverage.getRow(8), 6, 1L);
-            assertPercentCell(coverage.getRow(8), 7, 0.5d);
+            assertNumericCell(coverage.getRow(8), 5, 1L);
+            assertPercentCell(coverage.getRow(8), 6, 0.5d);
+            assertThat(coverage.getRow(1).getLastCellNum()).isEqualTo((short) 7);
+            assertThat(coverage.getRow(7).getLastCellNum()).isEqualTo((short) 7);
+            assertThat(coverage.getRow(1).getCell(6).getStringCellValue()).isEqualTo("覆盖率");
+            assertThat(coverage.getRow(7).getCell(6).getStringCellValue()).isEqualTo("覆盖率");
+            assertNumericCell(coverage.getRow(2), 5, 1L);
+            assertNumericCell(coverage.getRow(5), 5, 1L);
+            assertNumericCell(coverage.getRow(10), 5, 1L);
+            assertThat(coverage.getRow(13).getCell(9).getStringCellValue()).isEqualTo("近期无交易");
             assertThat(coverage.getRow(9).getCell(0).getStringCellValue()).isEqualTo("存款组");
             assertNumericCell(coverage.getRow(9), 1, 1L);
             assertNumericCell(coverage.getRow(9), 2, 1L);

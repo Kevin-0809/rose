@@ -44,10 +44,13 @@ class ReplayCoverageServiceTest {
         service.materialize("B1", "20260831");
 
         assertThat(jdbc.queryForObject("select sent_transaction_count from ana_report_export_replay_coverage where tran_code='T003'", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("select unsent_reason from ana_report_export_replay_coverage where tran_code='T003'", String.class)).isEqualTo("近期无交易");
     }
 
     @Test
     void treatsMissingLatestDateAsRecentNoTransactionWhenReplayRequired() {
+        assertThat(ReplayCoverageService.unsentReason("是", "20260802")).isEqualTo("近期无交易");
+        assertThat(ReplayCoverageService.unsentReason("是", "20260717")).isEqualTo("近期无交易");
         assertThat(ReplayCoverageService.unsentReason("是", null)).isEqualTo("近期无交易");
         assertThat(ReplayCoverageService.unsentReason("是", "")).isEqualTo("近期无交易");
         assertThat(ReplayCoverageService.unsentReason("是", "   ")).isEqualTo("近期无交易");
