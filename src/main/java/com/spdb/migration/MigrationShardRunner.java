@@ -259,14 +259,16 @@ public class MigrationShardRunner {
         targetJdbc.query("""
                 select tran_code,
                        "528_service_code" as lookup_service_code,
-                       ccbs_service_code as target_service_code
+                       ccbs_service_code as target_service_code,
+                       sop_to_sop2cbsp
                 from ana_tran_code_service_mapping
                 where tran_code in (:tranCodes)
                 order by tran_code, mapping_id
                 """, new MapSqlParameterSource("tranCodes", distinctCodes), rs -> {
             String tranCode = rs.getString("tran_code");
             mappedByCode.computeIfAbsent(tranCode, key -> new ArrayList<>())
-                    .add(new ServiceCodeMapping(rs.getString("lookup_service_code"), rs.getString("target_service_code")));
+                    .add(new ServiceCodeMapping(rs.getString("lookup_service_code"),
+                            rs.getString("target_service_code"), rs.getBoolean("sop_to_sop2cbsp")));
         });
         Map<String, List<ServiceCodeMapping>> result = new LinkedHashMap<>();
         List<String> fallbackCodes = new ArrayList<>();
@@ -287,7 +289,7 @@ public class MigrationShardRunner {
                 String tranCode = rs.getString("tran_code");
                 String serviceCode = rs.getString("esf_service_code");
                 onlineByCode.computeIfAbsent(tranCode, key -> new ArrayList<>())
-                        .add(new ServiceCodeMapping(serviceCode, serviceCode));
+                        .add(new ServiceCodeMapping(serviceCode, serviceCode, false));
             });
             for (String code : fallbackCodes) {
                 List<ServiceCodeMapping> effective = distinctServiceMappings(onlineByCode.getOrDefault(code, List.of()));
@@ -311,8 +313,8 @@ public class MigrationShardRunner {
             if (lookupServiceCode.isEmpty() || targetServiceCode.isEmpty()) {
                 continue;
             }
-            mappings.putIfAbsent(lookupServiceCode + "\n" + targetServiceCode,
-                    new ServiceCodeMapping(lookupServiceCode, targetServiceCode));
+            mappings.putIfAbsent(lookupServiceCode + "\n" + targetServiceCode + "\n" + mapping.sopToSop2cbsp(),
+                    new ServiceCodeMapping(lookupServiceCode, targetServiceCode, mapping.sopToSop2cbsp()));
         }
         return new ArrayList<>(mappings.values());
     }
@@ -322,10 +324,16 @@ public class MigrationShardRunner {
         for (ServiceCodeMapping mapping : serviceMappings) {
             mappings.putIfAbsent(
                     mapping.lookupServiceCode() + "&" + messageType,
-                    mapping.targetServiceCode() + "&" + messageType
+                    mapping.targetServiceCode() + "&" + targetMessageType(messageType, mapping)
             );
         }
         return mappings;
+    }
+
+    private String targetMessageType(String messageType, ServiceCodeMapping mapping) {
+        return "sop".equals(messageType) && mapping.sopToSop2cbsp()
+                ? "sop2cbsp"
+                : messageType;
     }
 
     private String normalizeServiceCode(String serviceCode) {
@@ -618,7 +626,8 @@ public class MigrationShardRunner {
 
     public record ServiceCodeMapping(
             String lookupServiceCode,
-            String targetServiceCode
+            String targetServiceCode,
+            boolean sopToSop2cbsp
     ) {
     }
 

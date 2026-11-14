@@ -125,6 +125,8 @@ class DatabaseScriptLayoutTest {
         assertThat(ddl).contains("tran_code varchar(32) not null");
         assertThat(ddl).contains("\"528_service_code\" varchar(200) not null");
         assertThat(ddl).contains("ccbs_service_code varchar(200) not null");
+        assertThat(ddl).contains("sop_to_sop2cbsp boolean not null default false");
+        assertThat(ddl).contains("sop_to_sop2cbsp is '交易码迁移时是否将sop报文转换为sop2cbsp'");
         assertThat(ddl).contains("constraint uk_ana_tran_code_service_mapping unique (tran_code, \"528_service_code\", ccbs_service_code)");
         assertThat(ddl).contains("idx_ana_tran_code_service_mapping_tran");
     }
