@@ -258,7 +258,10 @@ class MigrationShardRunnerTest {
 
         assertThat(result.migratedRows()).isEqualTo(3L);
         assertThat(targetTxnCode("msg_flow_log_request", "10.0.8.3", "SOP-CONVERT"))
-                .isEqualTo("CCBSSOP&sop2cbsp");
+                .isEqualTo("CCBSSOP&sop");
+        assertThat(targetJdbc.queryForObject(
+                "select message_type from msg_flow_log_request where trans_id = 'SOP-CONVERT'", String.class))
+                .isEqualTo("sop2cbsp");
         assertThat(targetTxnCode("msg_flow_log_request", "10.0.8.4", "BZ-UNCHANGED"))
                 .isEqualTo("CCBSSOP&bzjson");
         assertThat(targetTxnCode("msg_flow_log_request", "10.0.8.5", "SOAP-UNCHANGED"))

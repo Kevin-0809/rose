@@ -163,6 +163,13 @@ public class MigrationShardRunner {
                 break;
             }
             Map<String, String> targetTxnCodeBySourceTxnCode = txnCodeMappings(serviceMappings, messageType);
+            Map<String, String> targetMessageTypeBySourceTxnCode = new LinkedHashMap<>();
+            for (ServiceCodeMapping mapping : serviceMappings) {
+                if ("sop".equals(messageType) && mapping.sopToSop2cbsp()) {
+                    targetMessageTypeBySourceTxnCode.putIfAbsent(
+                            mapping.lookupServiceCode() + "&" + messageType, "sop2cbsp");
+                }
+            }
             List<String> sourceTxnCodes = new ArrayList<>(targetTxnCodeBySourceTxnCode.keySet());
             long migratedRows = 0L;
             List<LocalDate> scanDates = scanWindow.dates();
@@ -184,10 +191,9 @@ public class MigrationShardRunner {
                     continue;
                 }
                 List<TranCodeRequestRow> targetRows = rows.stream()
-                        .map(row -> withTargetTxnCode(row, targetTxnCodeBySourceTxnCode.getOrDefault(
-                                row.txnCode(),
-                                row.txnCode()
-                        )))
+                        .map(row -> withTargetMapping(row,
+                                targetTxnCodeBySourceTxnCode.getOrDefault(row.txnCode(), row.txnCode()),
+                                targetMessageTypeBySourceTxnCode.getOrDefault(row.txnCode(), row.messageType())))
                         .toList();
                 BatchResult result = transactionTemplate.execute(status -> writeRequestBatch(targetRows));
                 BatchResult batchResult = result == null ? new BatchResult() : result;
@@ -324,16 +330,10 @@ public class MigrationShardRunner {
         for (ServiceCodeMapping mapping : serviceMappings) {
             mappings.putIfAbsent(
                     mapping.lookupServiceCode() + "&" + messageType,
-                    mapping.targetServiceCode() + "&" + targetMessageType(messageType, mapping)
+                    mapping.targetServiceCode() + "&" + messageType
             );
         }
         return mappings;
-    }
-
-    private String targetMessageType(String messageType, ServiceCodeMapping mapping) {
-        return "sop".equals(messageType) && mapping.sopToSop2cbsp()
-                ? "sop2cbsp"
-                : messageType;
     }
 
     private String normalizeServiceCode(String serviceCode) {
@@ -438,13 +438,13 @@ public class MigrationShardRunner {
         );
     }
 
-    private TranCodeRequestRow withTargetTxnCode(TranCodeRequestRow row, String txnCode) {
+    private TranCodeRequestRow withTargetMapping(TranCodeRequestRow row, String txnCode, String messageType) {
         return new TranCodeRequestRow(
                 row.sourceIp(),
                 row.transId(),
                 txnCode,
                 row.txnTime(),
-                row.messageType(),
+                messageType,
                 row.requestMessage(),
                 row.globalSeqNo(),
                 row.tranTellerNo()
