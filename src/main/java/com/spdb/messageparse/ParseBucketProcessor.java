@@ -98,10 +98,6 @@ public class ParseBucketProcessor {
             targetJdbc.getJdbcTemplate().batchUpdate("""
                     insert into msg_flow_request_parse(source_ip, trans_id, s_code, txn_time, consumer_sys_id, tran_seq_no, tran_code, return_code, updated_at)
                     values (?, ?, ?, ?, ?, ?, ?, ?, current_timestamp)
-                    on conflict (source_ip, trans_id) do update set
-                        s_code = excluded.s_code, txn_time = excluded.txn_time, consumer_sys_id = excluded.consumer_sys_id,
-                        tran_seq_no = excluded.tran_seq_no, tran_code = excluded.tran_code, return_code = excluded.return_code,
-                        updated_at = current_timestamp
                     """, parsedRows, requests.size(), (ps, row) -> {
                 ps.setString(1, row.request().sourceIp());
                 ps.setString(2, row.request().transId());
@@ -116,8 +112,7 @@ public class ParseBucketProcessor {
                 targetJdbc.getJdbcTemplate().batchUpdate("""
                         insert into msg_flow_request_parse_error(task_id, bucket_no, source_ip, trans_id, txn_code, txn_time, message_type, error_type, error_message)
                         values (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                        on conflict (task_id, source_ip, trans_id, error_type) do update set error_message = excluded.error_message
-                        """, errors, errors.size(), (ps, error) -> {
+                    """, errors, errors.size(), (ps, error) -> {
                     ps.setLong(1, error.taskId());
                     ps.setInt(2, error.bucketNo());
                     ps.setString(3, error.request().sourceIp());

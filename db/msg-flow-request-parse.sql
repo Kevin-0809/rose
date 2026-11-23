@@ -10,7 +10,6 @@ create table if not exists msg_flow_request_parse (
     updated_at timestamp not null default current_timestamp,
     constraint pk_msg_flow_request_parse primary key (source_ip, trans_id)
 );
-
 create table if not exists msg_flow_request_parse_task (
     task_id bigserial primary key,
     process_date date not null,
@@ -55,6 +54,8 @@ create table if not exists msg_flow_request_parse_bucket (
 create index if not exists idx_msg_flow_parse_bucket_status
     on msg_flow_request_parse_bucket(task_id, status, bucket_no);
 
+drop index if exists uk_msg_flow_parse_error_item;
+
 create table if not exists msg_flow_request_parse_error (
     error_id bigserial primary key,
     task_id bigint not null,
@@ -69,6 +70,3 @@ create table if not exists msg_flow_request_parse_error (
     created_at timestamp not null default current_timestamp,
     constraint fk_msg_flow_parse_error_task foreign key (task_id) references msg_flow_request_parse_task(task_id)
 );
-
-create unique index if not exists uk_msg_flow_parse_error_item
-    on msg_flow_request_parse_error(task_id, source_ip, trans_id, error_type);
