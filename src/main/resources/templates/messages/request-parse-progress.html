@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>请求报文解析进度</title><link rel="stylesheet" href="/css/app.css"></head>
+<body>
+<div class="app-shell" th:attr="data-active=${active}">
+    <div th:replace="~{fragments/layout :: sidebar(${active})}"></div>
+    <div class="app-workspace"><div th:replace="~{fragments/layout :: workspaceBar}"></div>
+        <main class="shell layout-frame">
+            <div class="page-head"><div><div class="eyebrow">Parse Progress</div><h1>请求报文解析进度</h1><p class="muted" th:if="${task}" th:text="'任务 #' + ${task.taskId} + '，日期：' + ${task.processDate}"></p></div>
+                <div class="actions"><form th:if="${task != null and (task.status == 'FAILED' or task.status == 'RUNNING')}" method="post" th:action="@{/messages/request-parse/{id}/resume(id=${task.taskId})}"><button class="btn primary" type="submit">续跑未完成分桶</button></form><a class="btn" href="/messages/request-parse">新建任务</a></div>
+            </div>
+            <section class="panel" th:if="${task}">
+                <div class="cards"><div class="card"><div class="label">状态</div><div id="status" class="value" th:text="${task.status}"></div></div><div class="card"><div class="label">分桶进度</div><div id="buckets" class="value" th:text="${task.completedBucketCount} + ' / ' + ${task.totalBucketCount}"></div></div><div class="card"><div class="label">已处理</div><div id="processed" class="value" th:text="${task.processedCount}"></div></div><div class="card"><div class="label">解析成功</div><div id="success" class="value" th:text="${task.successCount}"></div></div><div class="card"><div class="label">错误数</div><div id="errors" class="value" th:text="${task.errorCount}"></div></div></div>
+            </section>
+            <section class="panel" th:unless="${task}"><p class="muted">未找到任务。</p></section>
+        </main>
+    </div>
+</div>
+<div th:replace="~{fragments/layout :: sidebarScript}"></div>
+<script th:if="${task != null and (task.status == 'CREATED' or task.status == 'RUNNING')}" th:inline="javascript">
+    const taskId = /*[[${task.taskId}]]*/ 0;
+    const poll = () => fetch('/messages/request-parse/' + taskId + '/status').then(r => r.json()).then(task => { document.getElementById('status').textContent = task.status; document.getElementById('buckets').textContent = task.completedBucketCount + ' / ' + task.totalBucketCount; document.getElementById('processed').textContent = task.processedCount; document.getElementById('success').textContent = task.successCount; document.getElementById('errors').textContent = task.errorCount; if (task.status === 'RUNNING' || task.status === 'CREATED') window.setTimeout(poll, 3000); else window.location.reload(); }).catch(() => window.setTimeout(poll, 5000));
+    window.setTimeout(poll, 2000);
+</script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+package com.spdb.messageparse;
+
+import org.junit.jupiter.api.Test;
+
+import java.nio.charset.StandardCharsets;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class MessageParserTest {
+
+    private final RequestMessageParser parser = new RequestMessageParser();
+
+    @Test
+    void parsesSoapReqSvcHeaderWithNamespace() {
+        String message = """
+                <soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"
+                               xmlns:s="http://example/service">
+                  <soap:Header><s:ReqHeader><s:ConsumerId>OUTER</s:ConsumerId></s:ReqHeader></soap:Header>
+                  <soap:Body><s:Request><s:ReqSvcHeader>
+                    <s:TranSeqNo>11013664246000011</s:TranSeqNo>
+                    <s:ConsumerId>0202</s:ConsumerId>
+                  </s:ReqSvcHeader></s:Request></soap:Body>
+                </soap:Envelope>
+                """;
+
+        ParsedMessage result = parser.parse("soap", message.getBytes(StandardCharsets.UTF_8));
+
+        assertThat(result.tranSeqNo()).isEqualTo("11013664246000011");
+        assertThat(result.consumerSysId()).isEqualTo("0202");
+    }
+
+    @Test
+    void parsesSoapReqSvcHeaderWithoutNamespace() {
+        String message = """
+                <Envelope><Header><ReqHeader><ConsumerId>OUTER</ConsumerId></ReqHeader></Header>
+                <Body><Request><ReqSvcHeader><TranSeqNo>998090003539</TranSeqNo>
+                <ConsumerId>0202</ConsumerId></ReqSvcHeader></Request></Body></Envelope>
+                """;
+
+        ParsedMessage result = parser.parse("soap", message.getBytes(StandardCharsets.UTF_8));
+
+        assertThat(result.tranSeqNo()).isEqualTo("998090003539");
+        assertThat(result.consumerSysId()).isEqualTo("0202");
+    }
+
+    @Test
+    void parsesBzJsonBusinessHeader() {
+        String message = """
+                {"Header":{"ReqHeader":{"ConsumerId":"OUTER"}},
+                 "Body":{"ReqSvcHeader":{"TranSeqNo":"11013664246000011","ConsumerId":"08330006"}}}
+                """;
+
+        ParsedMessage result = parser.parse("bzjson", message.getBytes(StandardCharsets.UTF_8));
+
+        assertThat(result.tranSeqNo()).isEqualTo("11013664246000011");
+        assertThat(result.consumerSysId()).isEqualTo("08330006");
+    }
+
+    @Test
+    void parsesSopTranSeqNoAtByteOffset93AndUsesFirstThreeCharactersAsConsumer() {
+        byte[] message = new byte[105];
+        byte[] sequence = "998090003539".getBytes(StandardCharsets.US_ASCII);
+        System.arraycopy(sequence, 0, message, 93, sequence.length);
+
+        ParsedMessage result = parser.parse("sop", message);
+
+        assertThat(result.tranSeqNo()).isEqualTo("998090003539");
+        assertThat(result.consumerSysId()).isEqualTo("998");
+    }
+}

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>请求报文解析</title>
+    <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div class="app-shell" th:attr="data-active=${active}">
+    <div th:replace="~{fragments/layout :: sidebar(${active})}"></div>
+    <div class="app-workspace">
+        <div th:replace="~{fragments/layout :: workspaceBar}"></div>
+        <main class="shell layout-frame">
+            <div class="page-head"><div><div class="eyebrow">Message Parsing</div><h1>请求报文解析</h1><p class="muted">按日期分区解析 bxds.msg_flow_log_request，固定6000桶，动态并发处理。</p></div></div>
+            <section class="panel">
+                <form class="filter-grid" method="post" action="/messages/request-parse/start">
+                    <label>处理日期<input name="processDate" type="date" th:value="${defaultDate}" required></label>
+                    <label>并发线程数<input name="parallelism" type="number" min="1" max="64" value="16" required></label>
+                    <div class="actions"><button class="btn primary" type="submit">开始解析</button></div>
+                </form>
+                <p class="muted" th:if="${error}" th:text="${error}"></p>
+            </section>
+        </main>
+    </div>
+</div>
+<div th:replace="~{fragments/layout :: sidebarScript}"></div>
+</body>
+</html>
