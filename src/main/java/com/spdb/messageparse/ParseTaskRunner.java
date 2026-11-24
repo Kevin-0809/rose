@@ -71,17 +71,17 @@ public class ParseTaskRunner {
                         + "from ana_tran_code_service_mapping order by mapping_id", rs -> {
                     String serviceCode = rs.getString("528_service_code");
                     String tranCode = rs.getString("tran_code");
-                    if (serviceCode != null && !serviceCode.isEmpty()
-                            && tranCode != null && !tranCode.isEmpty()) {
-                        result.putIfAbsent(serviceCode, tranCode);
+                    if (serviceCode != null && !serviceCode.isBlank()
+                            && tranCode != null && !tranCode.isBlank()) {
+                        result.putIfAbsent(serviceCode.trim(), tranCode.trim());
                     }
                 });
         targetJdbc.query("select service_code, tran_code from ana_tran_catalog order by catalog_id", rs -> {
             String serviceCode = rs.getString("service_code");
             String tranCode = rs.getString("tran_code");
-            if (serviceCode != null && !serviceCode.isEmpty()
-                    && tranCode != null && !tranCode.isEmpty()) {
-                result.putIfAbsent(serviceCode, tranCode);
+            if (serviceCode != null && !serviceCode.isBlank()
+                    && tranCode != null && !tranCode.isBlank()) {
+                result.putIfAbsent(serviceCode.trim(), tranCode.trim());
             }
         });
         return result;
