@@ -32,6 +32,8 @@ class ParseTaskRunnerTest {
         dataSource = new JdbcDataSource();
         dataSource.setURL("jdbc:h2:mem:parse-task-runner-" + System.nanoTime() + ";DB_CLOSE_DELAY=-1");
         jdbc = new NamedParameterJdbcTemplate(dataSource);
+        jdbc.getJdbcTemplate().execute("create table ana_replay_transaction_catalog (tran_code varchar(200))");
+        jdbc.getJdbcTemplate().update("insert into ana_replay_transaction_catalog values ('MAP1-extra'), ('MAP3'), ('CAT2'), ('CAT3')");
         jdbc.getJdbcTemplate().execute("drop table if exists ana_tran_code_service_mapping");
         jdbc.getJdbcTemplate().execute("drop table if exists ana_tran_catalog");
         jdbc.getJdbcTemplate().execute("""
@@ -55,6 +57,22 @@ class ParseTaskRunnerTest {
         jdbc.getJdbcTemplate().execute("drop table if exists ana_tran_code_service_mapping");
         jdbc.getJdbcTemplate().execute("drop table if exists ana_tran_catalog");
         jdbc.getJdbcTemplate().execute("shutdown");
+    }
+
+    @Test
+    void skipsCodesOutsideReplayCatalogAfterResolvingMappingPriority() {
+        jdbc.getJdbcTemplate().update("delete from ana_replay_transaction_catalog");
+        jdbc.getJdbcTemplate().update("insert into ana_replay_transaction_catalog values ('1234-extra'), ('5678'), (null), ('')");
+        jdbc.getJdbcTemplate().update("insert into ana_tran_code_service_mapping values (1, 'ALLOWED', '1234suffix'), (2, 'BLOCKED', '9999')");
+        jdbc.getJdbcTemplate().update("insert into ana_tran_catalog values (1, 'FALLBACK', '5678'), (2, 'BLOCKED', '1234'), (3, 'OTHER', '0000')");
+        ParseTaskRunner runner = new ParseTaskRunner(mock(ParseTaskService.class),
+                mock(ParseBucketProcessor.class), jdbc, mock(ThreadPoolTaskExecutor.class));
+
+        assertThat(runner.loadCatalog()).containsExactlyInAnyOrderEntriesOf(
+                Map.of("ALLOWED", "1234suffix", "FALLBACK", "5678"));
+
+        jdbc.getJdbcTemplate().update("delete from ana_replay_transaction_catalog");
+        assertThat(runner.loadCatalog()).isEmpty();
     }
 
     @Test
@@ -127,6 +145,6 @@ class ParseTaskRunnerTest {
 
         assertThat(catalogs).hasSize(2);
         assertThat(catalogs.get(0)).isSameAs(catalogs.get(1));
-        verify(jdbcSpy, times(2)).query(anyString(), any(RowCallbackHandler.class));
+        verify(jdbcSpy, times(3)).query(anyString(), any(RowCallbackHandler.class));
     }
 }

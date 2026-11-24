@@ -9,6 +9,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
 @Component
@@ -83,6 +85,18 @@ public class ParseTaskRunner {
                     && tranCode != null && !tranCode.isBlank()) {
                 result.putIfAbsent(serviceCode.trim(), tranCode.trim());
             }
+        });
+        Set<String> replayCodes = new HashSet<>();
+        targetJdbc.query("select tran_code from ana_replay_transaction_catalog", rs -> {
+            String code = rs.getString("tran_code");
+            if (code != null && !code.isBlank()) {
+                String normalized = code.trim();
+                replayCodes.add(normalized.substring(0, Math.min(4, normalized.length())));
+            }
+        });
+        result.entrySet().removeIf(entry -> {
+            String code = entry.getValue();
+            return !replayCodes.contains(code.substring(0, Math.min(4, code.length())));
         });
         return result;
     }
