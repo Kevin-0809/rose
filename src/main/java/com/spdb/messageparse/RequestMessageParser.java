@@ -174,13 +174,11 @@ public class RequestMessageParser {
     }
 
     private ParsedMessage requireValues(String tranSeqNo, String consumerSysId) {
-        if (tranSeqNo == null || tranSeqNo.isBlank()) {
-            throw new MessageParseException("报文中缺少业务头TranSeqNo");
-        }
         if (consumerSysId == null || consumerSysId.isBlank()) {
             throw new MessageParseException("报文中缺少业务头ConsumerId");
         }
-        return new ParsedMessage(tranSeqNo.trim(), consumerSysId.trim());
+        String sequence = tranSeqNo == null || tranSeqNo.isBlank() ? null : tranSeqNo.trim();
+        return new ParsedMessage(sequence, consumerSysId.trim());
     }
 
     private String firstNonBlank(String primary, String fallback) {

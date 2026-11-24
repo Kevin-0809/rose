@@ -7,10 +7,47 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class MessageParserTest {
 
     private final RequestMessageParser parser = new RequestMessageParser();
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "<s:TranSeqNo> </s:TranSeqNo>"})
+    void allowsMissingOrBlankSoapSequence(String sequence) {
+        String message = "<soap:Body><s:ReqSvcHeader>" + sequence
+                + "<d:ConsumerId>0202</d:ConsumerId></s:ReqSvcHeader></soap:Body>";
+
+        assertThat(parser.parse("soap", message.getBytes(StandardCharsets.UTF_8)))
+                .isEqualTo(new ParsedMessage(null, "0202"));
+    }
+
+    @Test
+    void allowsMissingJsonSequence() {
+        String message = "{\"Body\":{\"ReqSvcHeader\":{\"ConsumerId\":\"0202\"}}}";
+
+        assertThat(parser.parse("bzjson", message.getBytes(StandardCharsets.UTF_8)))
+                .isEqualTo(new ParsedMessage(null, "0202"));
+    }
+
+    @Test
+    void stillUsesHeaderSequenceWhenBodySequenceIsMissing() {
+        String message = """
+                <Envelope><Header><ReqHeader><TranSeqNo>HEADER-SEQ</TranSeqNo></ReqHeader></Header>
+                <Body><ReqSvcHeader><ConsumerId>0202</ConsumerId></ReqSvcHeader></Body></Envelope>
+                """;
+
+        assertThat(parser.parse("soap", message.getBytes(StandardCharsets.UTF_8)))
+                .isEqualTo(new ParsedMessage("HEADER-SEQ", "0202"));
+    }
+
+    @Test
+    void stillRejectsMissingConsumer() {
+        assertThatThrownBy(() -> parser.parse("soap", "<Body></Body>".getBytes(StandardCharsets.UTF_8)))
+                .isInstanceOf(RequestMessageParser.MessageParseException.class)
+                .hasMessageContaining("ConsumerId");
+    }
 
     @ParameterizedTest
     @ValueSource(strings = {"", "d:", "s:"})
