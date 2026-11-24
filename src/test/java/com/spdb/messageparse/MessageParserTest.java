@@ -1,6 +1,8 @@
 package com.spdb.messageparse;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.charset.StandardCharsets;
 
@@ -9,6 +11,38 @@ import static org.assertj.core.api.Assertions.assertThat;
 class MessageParserTest {
 
     private final RequestMessageParser parser = new RequestMessageParser();
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "d:", "s:"})
+    void parsesSoapWithAdjacentNamespaceAttributes(String prefix) {
+        String message = """
+                <soap:Envelope xmlns:soap="soap"xmlns:d="metadata"xmlns:s="service">
+                <soap:Header><s:ReqHeader><d:TranSeqNo>OUTER</d:TranSeqNo>
+                <d:ConsumerId>OUTER</d:ConsumerId></s:ReqHeader></soap:Header>
+                <soap:Body><s:Request><s:ReqSvcHeader>
+                <%1$sTranSeqNo>11013664246000011</%1$sTranSeqNo>
+                <%1$sConsumerId>0202</%1$sConsumerId>
+                </s:ReqSvcHeader></s:Request></soap:Body></soap:Envelope>
+                """.formatted(prefix);
+
+        ParsedMessage result = parser.parse("soap", message.getBytes(StandardCharsets.UTF_8));
+
+        assertThat(result).isEqualTo(new ParsedMessage("11013664246000011", "0202"));
+    }
+
+    @Test
+    void fallsBackPerFieldForMalformedSoap() {
+        String message = """
+                <soap:Envelope xmlns:soap="soap"xmlns:d="metadata"xmlns:s="service">
+                <soap:Header><s:ReqHeader><d:ConsumerId>0202</d:ConsumerId>
+                </s:ReqHeader></soap:Header><soap:Body><s:ReqSvcHeader>
+                <s:TranSeqNo>11013664246000011</s:TranSeqNo>
+                <s:ConsumerId> </s:ConsumerId></s:ReqSvcHeader></soap:Body></soap:Envelope>
+                """;
+
+        assertThat(parser.parse("soap", message.getBytes(StandardCharsets.UTF_8)))
+                .isEqualTo(new ParsedMessage("11013664246000011", "0202"));
+    }
 
     @Test
     void parsesSoapReqSvcHeaderWithNamespace() {

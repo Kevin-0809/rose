@@ -82,18 +82,23 @@ public class ParseBucketProcessor {
         List<ErrorRow> errors = new ArrayList<>();
         for (RequestRow request : requests) {
             try {
-                ParsedMessage parsed = messageParser.parse(request.messageType(), request.message());
                 String serviceCode = serviceCode(request.txnCode());
                 String tranCode = catalog.get(serviceCode);
                 if (tranCode == null) {
-                    errors.add(error(taskId, bucketNo, request, "CATALOG_MISSING", "未找到service_code对应的交易码: " + serviceCode));
+                    continue;
                 }
+                ParsedMessage parsed = messageParser.parse(request.messageType(), request.message());
                 parsedRows.add(new ParsedRow(request, serviceCode, tranCode, parsed));
             } catch (Exception e) {
                 errors.add(error(taskId, bucketNo, request, "PARSE", shorten(e.getMessage())));
             }
         }
-        Map<SourceKey, String> returnCodes = loadReturnCodes(requests);
+        if (parsedRows.isEmpty() && errors.isEmpty()) {
+            counters.processed += requests.size();
+            return;
+        }
+        Map<SourceKey, String> returnCodes = loadReturnCodes(
+                parsedRows.stream().map(ParsedRow::request).toList());
         targetTransaction.executeWithoutResult(status -> {
             targetJdbc.getJdbcTemplate().batchUpdate("""
                     insert into msg_flow_request_parse(source_ip, trans_id, s_code, txn_time, consumer_sys_id, tran_seq_no, tran_code, return_code, updated_at)

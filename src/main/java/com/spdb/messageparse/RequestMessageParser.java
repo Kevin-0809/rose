@@ -3,14 +3,11 @@ package com.spdb.messageparse;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
 
-import javax.xml.stream.XMLInputFactory;
-import javax.xml.stream.XMLStreamConstants;
-import javax.xml.stream.XMLStreamException;
-import javax.xml.stream.XMLStreamReader;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -19,12 +16,9 @@ public class RequestMessageParser {
     private static final int SOP_TRAN_SEQ_LENGTH = 12;
 
     private final com.fasterxml.jackson.core.JsonFactory jsonFactory;
-    private final XMLInputFactory xmlInputFactory;
 
     public RequestMessageParser() {
         this.jsonFactory = new com.fasterxml.jackson.databind.ObjectMapper().getFactory();
-        this.xmlInputFactory = XMLInputFactory.newFactory();
-        disableXmlExternalEntities(xmlInputFactory);
     }
 
     public ParsedMessage parse(String messageType, byte[] message) {
@@ -138,50 +132,34 @@ public class RequestMessageParser {
         return new String[]{tranSeqNo, consumerSysId};
     }
 
-    private ParsedMessage parseSoap(byte[] message) throws XMLStreamException, IOException {
-        String bodyTranSeqNo = null;
-        String bodyConsumerSysId = null;
-        String headerTranSeqNo = null;
-        String headerConsumerSysId = null;
-        int depth = 0;
-        int bodyHeaderDepth = -1;
-        int outerHeaderDepth = -1;
-        try (ByteArrayInputStream input = new ByteArrayInputStream(message)) {
-            XMLStreamReader reader = xmlInputFactory.createXMLStreamReader(input, StandardCharsets.UTF_8.name());
-            while (reader.hasNext()) {
-                int event = reader.next();
-                if (event == XMLStreamConstants.START_ELEMENT) {
-                    depth++;
-                    String localName = reader.getLocalName();
-                    if ("ReqSvcHeader".equals(localName)) {
-                        bodyHeaderDepth = depth;
-                    } else if ("ReqHeader".equals(localName)) {
-                        outerHeaderDepth = depth;
-                    } else if (bodyHeaderDepth > 0 && depth == bodyHeaderDepth + 1
-                            && ("TranSeqNo".equals(localName) || "tranSeqNo".equals(localName))) {
-                        bodyTranSeqNo = reader.getElementText();
-                        depth--;
-                    } else if (bodyHeaderDepth > 0 && depth == bodyHeaderDepth + 1
-                            && ("ConsumerId".equals(localName) || "consumerId".equals(localName))) {
-                        bodyConsumerSysId = reader.getElementText();
-                        depth--;
-                    } else if (outerHeaderDepth > 0 && depth == outerHeaderDepth + 1
-                            && ("TranSeqNo".equals(localName) || "tranSeqNo".equals(localName))) {
-                        headerTranSeqNo = reader.getElementText();
-                        depth--;
-                    } else if (outerHeaderDepth > 0 && depth == outerHeaderDepth + 1
-                            && ("ConsumerId".equals(localName) || "consumerId".equals(localName))) {
-                        headerConsumerSysId = reader.getElementText();
-                        depth--;
-                    }
-                } else if (event == XMLStreamConstants.END_ELEMENT) {
-                    depth--;
-                }
-            }
-            reader.close();
+    private ParsedMessage parseSoap(byte[] message) {
+        String text = new String(message, StandardCharsets.UTF_8);
+        String body = xmlElement(text, "Body");
+        String header = xmlElement(text, "Header");
+        String businessHeader = xmlElement(body == null ? text : body, "ReqSvcHeader");
+        String outerHeader = xmlElement(header == null ? text : header, "ReqHeader");
+        String primary = businessHeader == null ? body : businessHeader;
+        String fallback = outerHeader == null ? header : outerHeader;
+        if (primary == null && fallback == null) {
+            primary = text;
         }
-        return requireValues(firstNonBlank(bodyTranSeqNo, headerTranSeqNo),
-                firstNonBlank(bodyConsumerSysId, headerConsumerSysId));
+        return requireValues(firstNonBlank(xmlField(primary, "TranSeqNo", "tranSeqNo"),
+                        xmlField(fallback, "TranSeqNo", "tranSeqNo")),
+                firstNonBlank(xmlField(primary, "ConsumerId", "consumerId"),
+                        xmlField(fallback, "ConsumerId", "consumerId")));
+    }
+
+    private String xmlField(String text, String name, String alternateName) {
+        return firstNonBlank(xmlElement(text, name), xmlElement(text, alternateName));
+    }
+
+    private String xmlElement(String text, String name) {
+        if (text == null) {
+            return null;
+        }
+        Matcher matcher = Pattern.compile("<((?:[A-Za-z_][A-Za-z0-9_.-]*:)?" + name
+                + ")(?:\\s[^>]*|)>(.*?)</\\1\\s*>", Pattern.DOTALL).matcher(text);
+        return matcher.find() ? matcher.group(2) : null;
     }
 
     private ParsedMessage parseSop(byte[] message) {
@@ -207,20 +185,6 @@ public class RequestMessageParser {
 
     private String firstNonBlank(String primary, String fallback) {
         return primary == null || primary.isBlank() ? fallback : primary;
-    }
-
-    private void disableXmlExternalEntities(XMLInputFactory factory) {
-        setXmlProperty(factory, XMLInputFactory.SUPPORT_DTD, false);
-        setXmlProperty(factory, "javax.xml.stream.isSupportingExternalEntities", false);
-        setXmlProperty(factory, "javax.xml.stream.isReplacingEntityReferences", false);
-    }
-
-    private void setXmlProperty(XMLInputFactory factory, String property, Object value) {
-        try {
-            factory.setProperty(property, value);
-        } catch (IllegalArgumentException ignored) {
-            // Provider-specific optional property.
-        }
     }
 
     public static class MessageParseException extends RuntimeException {
