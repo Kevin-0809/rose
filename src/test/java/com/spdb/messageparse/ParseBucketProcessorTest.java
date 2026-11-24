@@ -6,6 +6,8 @@ import org.springframework.jdbc.core.PreparedStatementCreator;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.h2.jdbcx.JdbcDataSource;
 
 import javax.sql.DataSource;
 import java.sql.ResultSet;
@@ -17,6 +19,47 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 class ParseBucketProcessorTest {
+    @Test
+    void writesRequestWithoutReadingResponseOrRegisteringReturnCode() throws Exception {
+        NamedParameterJdbcTemplate source = mock(NamedParameterJdbcTemplate.class);
+        JdbcTemplate sourceJdbc = mock(JdbcTemplate.class);
+        when(source.getJdbcTemplate()).thenReturn(sourceJdbc);
+        ResultSet row = mock(ResultSet.class);
+        when(row.getString("source_ip")).thenReturn("127.0.0.1");
+        when(row.getString("trans_id")).thenReturn("REQUEST-1");
+        when(row.getString("txn_code")).thenReturn("SVC&soap");
+        when(row.getString("message_type")).thenReturn("soap");
+        when(row.getBytes("request_message")).thenReturn(
+                "<ConsumerId>0202</ConsumerId>".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        doAnswer(invocation -> {
+            invocation.<RowCallbackHandler>getArgument(1).processRow(row);
+            return null;
+        }).when(sourceJdbc).query(any(PreparedStatementCreator.class), any(RowCallbackHandler.class));
+
+        JdbcDataSource dataSource = new JdbcDataSource();
+        dataSource.setURL("jdbc:h2:mem:request_without_response_" + System.nanoTime() + ";DB_CLOSE_DELAY=-1");
+        NamedParameterJdbcTemplate target = new NamedParameterJdbcTemplate(dataSource);
+        try {
+            target.getJdbcTemplate().execute("""
+                    create table msg_flow_request_parse (
+                        source_ip varchar(64), trans_id varchar(64), s_code varchar(64), txn_time bigint,
+                        consumer_sys_id varchar(64), tran_seq_no varchar(64), tran_code varchar(64),
+                        return_code varchar(64) default 'UNSET', updated_at timestamp)
+                    """);
+            ParseBucketProcessor processor = new ParseBucketProcessor(mock(DataSource.class), source, target,
+                    new DataSourceTransactionManager(dataSource), new RequestMessageParser());
+
+            assertThat(processor.process(1L, LocalDate.of(2026, 11, 24), 0, Map.of("SVC", "1234")))
+                    .isEqualTo(new ParseBucketResult(1, 1, 0));
+            assertThat(target.getJdbcTemplate().queryForObject(
+                    "select return_code from msg_flow_request_parse", String.class)).isEqualTo("UNSET");
+            verify(source).getJdbcTemplate();
+            verifyNoMoreInteractions(source);
+        } finally {
+            target.getJdbcTemplate().execute("SHUTDOWN");
+        }
+    }
+
     @Test
     void skipsUnmappedServiceBeforeParsingAndDoesNotWriteErrors() throws Exception {
         NamedParameterJdbcTemplate source = mock(NamedParameterJdbcTemplate.class);

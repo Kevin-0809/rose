@@ -2,10 +2,7 @@ package com.spdb.messageparse;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.RowCallbackHandler;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
-import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -14,7 +11,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -24,7 +20,6 @@ public class ParseBucketProcessor {
 
     private final DataSource sourceDataSource;
     private final JdbcTemplate sourceJdbc;
-    private final NamedParameterJdbcTemplate sourceNamedJdbc;
     private final NamedParameterJdbcTemplate targetJdbc;
     private final TransactionTemplate targetTransaction;
     private final RequestMessageParser messageParser;
@@ -36,7 +31,6 @@ public class ParseBucketProcessor {
                                 RequestMessageParser messageParser) {
         this.sourceDataSource = sourceDataSource;
         this.sourceJdbc = sourceNamedJdbc.getJdbcTemplate();
-        this.sourceNamedJdbc = sourceNamedJdbc;
         this.targetJdbc = targetJdbc;
         this.targetTransaction = new TransactionTemplate(transactionManager);
         this.messageParser = messageParser;
@@ -97,12 +91,10 @@ public class ParseBucketProcessor {
             counters.processed += requests.size();
             return;
         }
-        Map<SourceKey, String> returnCodes = loadReturnCodes(
-                parsedRows.stream().map(ParsedRow::request).toList());
         targetTransaction.executeWithoutResult(status -> {
             targetJdbc.getJdbcTemplate().batchUpdate("""
-                    insert into msg_flow_request_parse(source_ip, trans_id, s_code, txn_time, consumer_sys_id, tran_seq_no, tran_code, return_code, updated_at)
-                    values (?, ?, ?, ?, ?, ?, ?, ?, current_timestamp)
+                    insert into msg_flow_request_parse(source_ip, trans_id, s_code, txn_time, consumer_sys_id, tran_seq_no, tran_code, updated_at)
+                    values (?, ?, ?, ?, ?, ?, ?, current_timestamp)
                     """, parsedRows, requests.size(), (ps, row) -> {
                 ps.setString(1, row.request().sourceIp());
                 ps.setString(2, row.request().transId());
@@ -111,7 +103,6 @@ public class ParseBucketProcessor {
                 ps.setString(5, row.parsed().consumerSysId());
                 ps.setString(6, row.parsed().tranSeqNo());
                 ps.setString(7, firstFour(row.tranCode()));
-                ps.setString(8, returnCodes.get(new SourceKey(row.request().sourceIp(), row.request().transId())));
             });
             if (!errors.isEmpty()) {
                 targetJdbc.getJdbcTemplate().batchUpdate("""
@@ -133,26 +124,6 @@ public class ParseBucketProcessor {
         counters.processed += requests.size();
         counters.success += parsedRows.size();
         counters.errors += errors.size();
-    }
-
-    private Map<SourceKey, String> loadReturnCodes(List<RequestRow> requests) {
-        if (requests.isEmpty()) {
-            return Map.of();
-        }
-        StringBuilder sql = new StringBuilder("select source_ip, trans_id, return_code from msg_flow_log_response where ");
-        MapSqlParameterSource parameters = new MapSqlParameterSource();
-        for (int i = 0; i < requests.size(); i++) {
-            if (i > 0) {
-                sql.append(" or ");
-            }
-            sql.append("(source_ip = :sourceIp").append(i).append(" and trans_id = :transId").append(i).append(")");
-            parameters.addValue("sourceIp" + i, requests.get(i).sourceIp());
-            parameters.addValue("transId" + i, requests.get(i).transId());
-        }
-        Map<SourceKey, String> result = new HashMap<>();
-        sourceNamedJdbc.query(sql.toString(), parameters, (RowCallbackHandler) rs -> result.put(
-                new SourceKey(rs.getString("source_ip"), rs.getString("trans_id")), rs.getString("return_code")));
-        return result;
     }
 
     private ErrorRow error(long taskId, int bucketNo, RequestRow row, String type, String message) {
@@ -186,9 +157,6 @@ public class ParseBucketProcessor {
     }
 
     private record ErrorRow(long taskId, int bucketNo, RequestRow request, String errorType, String message) {
-    }
-
-    private record SourceKey(String sourceIp, String transId) {
     }
 
     private static final class Counters {
