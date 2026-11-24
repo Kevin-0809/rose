@@ -57,6 +57,34 @@ class MessageParserTest {
     }
 
     @Test
+    void fallsBackToJsonOuterHeaderWhenBodyFieldIsMissing() {
+        String message = """
+                {"Header":{"ReqHeader":{"TranSeqNo":"HEADER-SEQ","ConsumerId":"03270004"}},
+                 "Body":{"ReqSvcHeader":{"GlobalSeqNo":"OTHER-SEQ"}}}
+                """;
+
+        ParsedMessage result = parser.parse("bzjson", message.getBytes(StandardCharsets.UTF_8));
+
+        assertThat(result.tranSeqNo()).isEqualTo("HEADER-SEQ");
+        assertThat(result.consumerSysId()).isEqualTo("03270004");
+    }
+
+    @Test
+    void bodyFieldsTakePrecedenceOverSoapOuterHeader() {
+        String message = """
+                <Envelope><Header><ReqHeader><TranSeqNo>HEADER-SEQ</TranSeqNo>
+                <ConsumerId>OUTER</ConsumerId></ReqHeader></Header>
+                <Body><Request><ReqSvcHeader><TranSeqNo>BODY-SEQ</TranSeqNo>
+                <ConsumerId>BODY</ConsumerId></ReqSvcHeader></Request></Body></Envelope>
+                """;
+
+        ParsedMessage result = parser.parse("soap", message.getBytes(StandardCharsets.UTF_8));
+
+        assertThat(result.tranSeqNo()).isEqualTo("BODY-SEQ");
+        assertThat(result.consumerSysId()).isEqualTo("BODY");
+    }
+
+    @Test
     void parsesSopTranSeqNoAtByteOffset93AndUsesFirstThreeCharactersAsConsumer() {
         byte[] message = new byte[105];
         byte[] sequence = "998090003539".getBytes(StandardCharsets.US_ASCII);

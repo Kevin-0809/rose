@@ -47,8 +47,10 @@ public class RequestMessageParser {
     }
 
     private ParsedMessage parseJson(byte[] message) throws IOException {
-        String tranSeqNo = null;
-        String consumerSysId = null;
+        String bodyTranSeqNo = null;
+        String bodyConsumerSysId = null;
+        String headerTranSeqNo = null;
+        String headerConsumerSysId = null;
         try (JsonParser parser = jsonFactory.createParser(message)) {
             if (parser.nextToken() != JsonToken.START_OBJECT) {
                 throw new MessageParseException("BZJSON根节点不是对象");
@@ -58,14 +60,40 @@ public class RequestMessageParser {
                 parser.nextToken();
                 if ("Body".equals(fieldName)) {
                     String[] values = parseJsonBody(parser);
-                    tranSeqNo = values[0];
-                    consumerSysId = values[1];
+                    bodyTranSeqNo = values[0];
+                    bodyConsumerSysId = values[1];
+                } else if ("Header".equals(fieldName)) {
+                    String[] values = parseJsonOuterHeader(parser);
+                    headerTranSeqNo = values[0];
+                    headerConsumerSysId = values[1];
                 } else {
                     parser.skipChildren();
                 }
             }
         }
-        return requireValues(tranSeqNo, consumerSysId);
+        return requireValues(firstNonBlank(bodyTranSeqNo, headerTranSeqNo),
+                firstNonBlank(bodyConsumerSysId, headerConsumerSysId));
+    }
+
+    private String[] parseJsonOuterHeader(JsonParser parser) throws IOException {
+        String tranSeqNo = null;
+        String consumerSysId = null;
+        if (parser.currentToken() != JsonToken.START_OBJECT) {
+            parser.skipChildren();
+            return new String[]{null, null};
+        }
+        while (parser.nextToken() != JsonToken.END_OBJECT) {
+            String fieldName = parser.currentName();
+            parser.nextToken();
+            if ("ReqHeader".equals(fieldName)) {
+                String[] values = parseJsonHeader(parser);
+                tranSeqNo = values[0];
+                consumerSysId = values[1];
+            } else {
+                parser.skipChildren();
+            }
+        }
+        return new String[]{tranSeqNo, consumerSysId};
     }
 
     private String[] parseJsonBody(JsonParser parser) throws IOException {
@@ -111,10 +139,13 @@ public class RequestMessageParser {
     }
 
     private ParsedMessage parseSoap(byte[] message) throws XMLStreamException, IOException {
-        String tranSeqNo = null;
-        String consumerSysId = null;
+        String bodyTranSeqNo = null;
+        String bodyConsumerSysId = null;
+        String headerTranSeqNo = null;
+        String headerConsumerSysId = null;
         int depth = 0;
-        int headerDepth = -1;
+        int bodyHeaderDepth = -1;
+        int outerHeaderDepth = -1;
         try (ByteArrayInputStream input = new ByteArrayInputStream(message)) {
             XMLStreamReader reader = xmlInputFactory.createXMLStreamReader(input, StandardCharsets.UTF_8.name());
             while (reader.hasNext()) {
@@ -123,26 +154,34 @@ public class RequestMessageParser {
                     depth++;
                     String localName = reader.getLocalName();
                     if ("ReqSvcHeader".equals(localName)) {
-                        headerDepth = depth;
-                    } else if (headerDepth > 0 && depth == headerDepth + 1
+                        bodyHeaderDepth = depth;
+                    } else if ("ReqHeader".equals(localName)) {
+                        outerHeaderDepth = depth;
+                    } else if (bodyHeaderDepth > 0 && depth == bodyHeaderDepth + 1
                             && ("TranSeqNo".equals(localName) || "tranSeqNo".equals(localName))) {
-                        tranSeqNo = reader.getElementText();
+                        bodyTranSeqNo = reader.getElementText();
                         depth--;
-                    } else if (headerDepth > 0 && depth == headerDepth + 1
+                    } else if (bodyHeaderDepth > 0 && depth == bodyHeaderDepth + 1
                             && ("ConsumerId".equals(localName) || "consumerId".equals(localName))) {
-                        consumerSysId = reader.getElementText();
+                        bodyConsumerSysId = reader.getElementText();
+                        depth--;
+                    } else if (outerHeaderDepth > 0 && depth == outerHeaderDepth + 1
+                            && ("TranSeqNo".equals(localName) || "tranSeqNo".equals(localName))) {
+                        headerTranSeqNo = reader.getElementText();
+                        depth--;
+                    } else if (outerHeaderDepth > 0 && depth == outerHeaderDepth + 1
+                            && ("ConsumerId".equals(localName) || "consumerId".equals(localName))) {
+                        headerConsumerSysId = reader.getElementText();
                         depth--;
                     }
                 } else if (event == XMLStreamConstants.END_ELEMENT) {
-                    if (headerDepth == depth && "ReqSvcHeader".equals(reader.getLocalName())) {
-                        break;
-                    }
                     depth--;
                 }
             }
             reader.close();
         }
-        return requireValues(tranSeqNo, consumerSysId);
+        return requireValues(firstNonBlank(bodyTranSeqNo, headerTranSeqNo),
+                firstNonBlank(bodyConsumerSysId, headerConsumerSysId));
     }
 
     private ParsedMessage parseSop(byte[] message) {
@@ -164,6 +203,10 @@ public class RequestMessageParser {
             throw new MessageParseException("报文中缺少业务头ConsumerId");
         }
         return new ParsedMessage(tranSeqNo.trim(), consumerSysId.trim());
+    }
+
+    private String firstNonBlank(String primary, String fallback) {
+        return primary == null || primary.isBlank() ? fallback : primary;
     }
 
     private void disableXmlExternalEntities(XMLInputFactory factory) {
