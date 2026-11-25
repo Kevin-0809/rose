@@ -99,8 +99,8 @@ public class ParseBucketProcessor {
         }
         targetTransaction.executeWithoutResult(status -> {
             targetJdbc.getJdbcTemplate().batchUpdate("""
-                    insert into msg_flow_request_parse(source_ip, trans_id, s_code, txn_time, consumer_sys_id, tran_seq_no, tran_code, updated_at)
-                    values (?, ?, ?, ?, ?, ?, ?, current_timestamp)
+                    insert into msg_flow_request_parse(source_ip, trans_id, s_code, txn_time, consumer_sys_id, tran_seq_no, tran_code, tran_date, updated_at)
+                    values (?, ?, ?, ?, ?, ?, ?, ?, current_timestamp)
                     """, parsedRows, requests.size(), (ps, row) -> {
                 ps.setString(1, row.request().sourceIp());
                 ps.setString(2, row.request().transId());
@@ -109,6 +109,7 @@ public class ParseBucketProcessor {
                 ps.setString(5, row.parsed().consumerSysId());
                 ps.setString(6, row.parsed().tranSeqNo());
                 ps.setString(7, firstFour(row.tranCode()));
+                ps.setString(8, row.parsed().tranDate());
             });
             if (!errors.isEmpty()) {
                 targetJdbc.getJdbcTemplate().batchUpdate("""

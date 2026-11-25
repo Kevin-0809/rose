@@ -45,6 +45,8 @@ public class RequestMessageParser {
         String bodyConsumerSysId = null;
         String headerTranSeqNo = null;
         String headerConsumerSysId = null;
+        String bodyTranDate = null;
+        String headerTranDate = null;
         try (JsonParser parser = jsonFactory.createParser(message)) {
             if (parser.nextToken() != JsonToken.START_OBJECT) {
                 throw new MessageParseException("BZJSON根节点不是对象");
@@ -56,25 +58,28 @@ public class RequestMessageParser {
                     String[] values = parseJsonBody(parser);
                     bodyTranSeqNo = values[0];
                     bodyConsumerSysId = values[1];
+                    bodyTranDate = values[2];
                 } else if ("Header".equals(fieldName)) {
                     String[] values = parseJsonOuterHeader(parser);
                     headerTranSeqNo = values[0];
                     headerConsumerSysId = values[1];
+                    headerTranDate = values[2];
                 } else {
                     parser.skipChildren();
                 }
             }
         }
         return requireValues(firstNonBlank(bodyTranSeqNo, headerTranSeqNo),
-                firstNonBlank(bodyConsumerSysId, headerConsumerSysId));
+                firstNonBlank(bodyConsumerSysId, headerConsumerSysId), firstNonBlank(bodyTranDate, headerTranDate));
     }
 
     private String[] parseJsonOuterHeader(JsonParser parser) throws IOException {
         String tranSeqNo = null;
         String consumerSysId = null;
+        String tranDate = null;
         if (parser.currentToken() != JsonToken.START_OBJECT) {
             parser.skipChildren();
-            return new String[]{null, null};
+            return new String[]{null, null, null};
         }
         while (parser.nextToken() != JsonToken.END_OBJECT) {
             String fieldName = parser.currentName();
@@ -83,19 +88,21 @@ public class RequestMessageParser {
                 String[] values = parseJsonHeader(parser);
                 tranSeqNo = values[0];
                 consumerSysId = values[1];
+                tranDate = values[2];
             } else {
                 parser.skipChildren();
             }
         }
-        return new String[]{tranSeqNo, consumerSysId};
+        return new String[]{tranSeqNo, consumerSysId, tranDate};
     }
 
     private String[] parseJsonBody(JsonParser parser) throws IOException {
         String tranSeqNo = null;
         String consumerSysId = null;
+        String tranDate = null;
         if (parser.currentToken() != JsonToken.START_OBJECT) {
             parser.skipChildren();
-            return new String[]{null, null};
+            return new String[]{null, null, null};
         }
         while (parser.nextToken() != JsonToken.END_OBJECT) {
             String fieldName = parser.currentName();
@@ -104,19 +111,21 @@ public class RequestMessageParser {
                 String[] values = parseJsonHeader(parser);
                 tranSeqNo = values[0];
                 consumerSysId = values[1];
+                tranDate = values[2];
             } else {
                 parser.skipChildren();
             }
         }
-        return new String[]{tranSeqNo, consumerSysId};
+        return new String[]{tranSeqNo, consumerSysId, tranDate};
     }
 
     private String[] parseJsonHeader(JsonParser parser) throws IOException {
         String tranSeqNo = null;
         String consumerSysId = null;
+        String tranDate = null;
         if (parser.currentToken() != JsonToken.START_OBJECT) {
             parser.skipChildren();
-            return new String[]{null, null};
+            return new String[]{null, null, null};
         }
         while (parser.nextToken() != JsonToken.END_OBJECT) {
             String fieldName = parser.currentName();
@@ -125,11 +134,13 @@ public class RequestMessageParser {
                 tranSeqNo = parser.getValueAsString();
             } else if ("ConsumerId".equals(fieldName) || "consumerId".equals(fieldName)) {
                 consumerSysId = parser.getValueAsString();
+            } else if ("TranDate".equals(fieldName) || "tranDate".equals(fieldName)) {
+                tranDate = parser.getValueAsString();
             } else {
                 parser.skipChildren();
             }
         }
-        return new String[]{tranSeqNo, consumerSysId};
+        return new String[]{tranSeqNo, consumerSysId, tranDate};
     }
 
     private ParsedMessage parseSoap(byte[] message) {
@@ -146,7 +157,9 @@ public class RequestMessageParser {
         return requireValues(firstNonBlank(xmlField(primary, "TranSeqNo", "tranSeqNo"),
                         xmlField(fallback, "TranSeqNo", "tranSeqNo")),
                 firstNonBlank(xmlField(primary, "ConsumerId", "consumerId"),
-                        xmlField(fallback, "ConsumerId", "consumerId")));
+                        xmlField(fallback, "ConsumerId", "consumerId")),
+                firstNonBlank(xmlField(primary, "TranDate", "tranDate"),
+                        xmlField(fallback, "TranDate", "tranDate")));
     }
 
     private String xmlField(String text, String name, String alternateName) {
@@ -173,12 +186,13 @@ public class RequestMessageParser {
         return new ParsedMessage(tranSeqNo, tranSeqNo.substring(0, 3));
     }
 
-    private ParsedMessage requireValues(String tranSeqNo, String consumerSysId) {
+    private ParsedMessage requireValues(String tranSeqNo, String consumerSysId, String tranDate) {
         if (consumerSysId == null || consumerSysId.isBlank()) {
             throw new MessageParseException("报文中缺少业务头ConsumerId");
         }
         String sequence = tranSeqNo == null || tranSeqNo.isBlank() ? null : tranSeqNo.trim();
-        return new ParsedMessage(sequence, consumerSysId.trim());
+        String date = tranDate == null || tranDate.isBlank() ? null : tranDate.trim();
+        return new ParsedMessage(sequence, consumerSysId.trim(), date);
     }
 
     private String firstNonBlank(String primary, String fallback) {

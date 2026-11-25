@@ -14,6 +14,31 @@ class MessageParserTest {
     private final RequestMessageParser parser = new RequestMessageParser();
 
     @ParameterizedTest
+    @ValueSource(strings = {"", "d:", "s:"})
+    void extractsSoapDateWithMalformedNamespaceDeclarations(String prefix) {
+        String message = "<soap:Envelope xmlns:soap=\"soap\"xmlns:s=\"service\">"
+                + "<Header><ReqHeader><TranDate>19990101</TranDate></ReqHeader></Header>"
+                + "<Body><ReqSvcHeader><ConsumerId>0202</ConsumerId><" + prefix
+                + "TranDate> 20140822 </" + prefix + "TranDate></ReqSvcHeader></Body></soap:Envelope>";
+        assertThat(parser.parse("soap", message.getBytes(StandardCharsets.UTF_8)).tranDate()).isEqualTo("20140822");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"soap", "bzjson"})
+    void extractsDateWithPerFieldHeaderFallback(String type) {
+        String message = type.equals("soap")
+                ? "<Header><ReqHeader><TranDate>20261126</TranDate></ReqHeader></Header><Body><ReqSvcHeader><TranDate> </TranDate><ConsumerId>0202</ConsumerId></ReqSvcHeader></Body>"
+                : "{\"Header\":{\"ReqHeader\":{\"TranDate\":\"20261126\"}},\"Body\":{\"ReqSvcHeader\":{\"TranDate\":\" \",\"ConsumerId\":\"0202\"}}}";
+        assertThat(parser.parse(type, message.getBytes(StandardCharsets.UTF_8)).tranDate()).isEqualTo("20261126");
+    }
+
+    @Test
+    void prefersJsonBodyDate() {
+        String message = "{\"Header\":{\"ReqHeader\":{\"TranDate\":\"19990101\"}},\"Body\":{\"ReqSvcHeader\":{\"TranDate\":\" 20261126 \",\"ConsumerId\":\"0202\"}}}";
+        assertThat(parser.parse("bzjson", message.getBytes(StandardCharsets.UTF_8)).tranDate()).isEqualTo("20261126");
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"", "<s:TranSeqNo> </s:TranSeqNo>"})
     void allowsMissingOrBlankSoapSequence(String sequence) {
         String message = "<soap:Body><s:ReqSvcHeader>" + sequence

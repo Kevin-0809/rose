@@ -52,7 +52,7 @@ class ParseBucketProcessorTest {
         when(row.getString("txn_code")).thenReturn("SVC&soap");
         when(row.getString("message_type")).thenReturn("soap");
         when(row.getBytes("request_message")).thenReturn(
-                "<ConsumerId>0202</ConsumerId>".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                "<ConsumerId>0202</ConsumerId><TranDate>20261126</TranDate>".getBytes(java.nio.charset.StandardCharsets.UTF_8));
         doAnswer(invocation -> {
             invocation.<RowCallbackHandler>getArgument(1).processRow(row);
             return null;
@@ -65,7 +65,7 @@ class ParseBucketProcessorTest {
             target.getJdbcTemplate().execute("""
                     create table msg_flow_request_parse (
                         source_ip varchar(64), trans_id varchar(64), s_code varchar(64), txn_time bigint,
-                        consumer_sys_id varchar(64), tran_seq_no varchar(64), tran_code varchar(64),
+                        consumer_sys_id varchar(64), tran_seq_no varchar(64), tran_code varchar(64), tran_date varchar(32),
                         return_code varchar(64) default 'UNSET', updated_at timestamp)
                     """);
             ParseBucketProcessor processor = new ParseBucketProcessor(mock(DataSource.class), source, target,
@@ -75,6 +75,8 @@ class ParseBucketProcessorTest {
                     .isEqualTo(new ParseBucketResult(1, 1, 0));
             assertThat(target.getJdbcTemplate().queryForObject(
                     "select return_code from msg_flow_request_parse", String.class)).isEqualTo("UNSET");
+            assertThat(target.getJdbcTemplate().queryForObject(
+                    "select tran_date from msg_flow_request_parse", String.class)).isEqualTo("20261126");
             verify(source).getJdbcTemplate();
             verifyNoMoreInteractions(source);
         } finally {

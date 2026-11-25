@@ -5,11 +5,14 @@ create table if not exists msg_flow_request_parse (
     txn_time bigint not null,
     consumer_sys_id varchar(64),
     tran_seq_no varchar(64),
+    tran_date varchar(32),
     tran_code varchar(16),
     return_code varchar(32),
     updated_at timestamp not null default current_timestamp,
     constraint pk_msg_flow_request_parse primary key (source_ip, trans_id)
 );
+alter table msg_flow_request_parse add column if not exists tran_date varchar(32);
+
 create table if not exists msg_flow_request_parse_task (
     task_id bigserial primary key,
     process_date date not null,
