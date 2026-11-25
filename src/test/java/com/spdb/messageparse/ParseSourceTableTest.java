@@ -15,9 +15,11 @@ class ParseSourceTableTest {
     }
 
     @Test
-    void keepsDefaultDatePartition() {
-        assertThat(ParseSourceTable.expression(" ", LocalDate.of(2026, 11, 25)))
-                .isEqualTo("msg_flow_log_request partition (p20261125)");
+    void usesExplicitPartitionRegardlessOfTaskDate() {
+        assertThat(ParseSourceTable.expression("msg_flow_log_request partition(p20261125)", LocalDate.of(2026, 11, 26)))
+                .isEqualTo("msg_flow_log_request partition(p20261125)");
+        assertThatThrownBy(() -> ParseSourceTable.normalize(" ")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> ParseSourceTable.normalize(null)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

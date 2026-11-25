@@ -42,7 +42,7 @@ class ParseTaskSourceTableTest {
             assertThat(service.task(id).sourceTable()).isEqualTo("bxds.request_filtered");
 
             long defaultId = service.create(LocalDate.of(2026, 11, 26), 1);
-            assertThat(service.task(defaultId).sourceTable()).isNull();
+            assertThat(service.task(defaultId).sourceTable()).isEqualTo("msg_flow_log_request partition(p20261126)");
         } finally {
             jdbc.getJdbcTemplate().execute("SHUTDOWN");
         }

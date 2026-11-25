@@ -25,16 +25,19 @@ public class MessageParseController {
     public String page(Model model) {
         model.addAttribute("active", "message-request-parse");
         model.addAttribute("defaultDate", LocalDate.now());
+        model.addAttribute("sourceTable", "msg_flow_log_request partition(p"
+                + LocalDate.now().toString().replace("-", "") + ")");
         return "messages/request-parse";
     }
 
     @PostMapping("/messages/request-parse/start")
-    public String start(@RequestParam String processDate,
+    public String start(@RequestParam(required = false) String processDate,
                         @RequestParam(defaultValue = "16") int parallelism,
                         @RequestParam(required = false) String sourceTable,
                         Model model) {
         try {
-            long taskId = taskService.create(LocalDate.parse(processDate), parallelism, sourceTable);
+            long taskId = taskService.create(processDate == null || processDate.isBlank()
+                    ? LocalDate.now() : LocalDate.parse(processDate), parallelism, sourceTable);
             return "redirect:/messages/request-parse/" + taskId;
         } catch (IllegalArgumentException e) {
             model.addAttribute("active", "message-request-parse");

@@ -31,6 +31,9 @@ create table if not exists msg_flow_request_parse_task (
 );
 
 alter table msg_flow_request_parse_task add column if not exists source_table varchar(257);
+update msg_flow_request_parse_task
+   set source_table = 'msg_flow_log_request partition(p' || to_char(process_date, 'YYYYMMDD') || ')'
+ where source_table is null or trim(source_table) = '';
 
 create unique index if not exists uk_msg_flow_parse_task_active_date
     on msg_flow_request_parse_task(process_date)

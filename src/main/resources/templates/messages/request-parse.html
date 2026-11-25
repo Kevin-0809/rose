@@ -12,11 +12,10 @@
     <div class="app-workspace">
         <div th:replace="~{fragments/layout :: workspaceBar}"></div>
         <main class="shell layout-frame">
-            <div class="page-head"><div><div class="eyebrow">Message Parsing</div><h1>请求报文解析</h1><p class="muted">支持读取已筛选的同构源表；不指定源表时按日期分区读取默认请求表。固定6000桶，动态并发处理。</p></div></div>
+            <div class="page-head"><div><div class="eyebrow">Message Parsing</div><h1>请求报文解析</h1><p class="muted">从指定源表或分区读取请求报文，固定6000桶，动态并发处理。</p></div></div>
             <section class="panel">
                 <form class="filter-grid" method="post" action="/messages/request-parse/start">
-                    <label>处理日期<input name="processDate" type="date" th:value="${defaultDate}" required></label>
-                    <label>源表名（可选）<input name="sourceTable" type="text" th:value="${sourceTable}" placeholder="例如 bxds.request_filtered"><small>填写后读取该表全部数据，不按日期分区筛选；不填则使用默认请求表。</small></label>
+                    <label>源表或分区<input name="sourceTable" type="text" th:value="${sourceTable}" placeholder="例如 msg_flow_log_request partition(p20261125)" required><small>填写表名读取整表；填写表名 partition(分区名)读取指定分区。</small></label>
                     <label>并发线程数<input name="parallelism" type="number" min="1" max="64" value="16" required></label>
                     <div class="actions"><button class="btn primary" type="submit">开始解析</button></div>
                 </form>

@@ -37,7 +37,8 @@ public class ParseBucketProcessor {
     }
 
     public ParseBucketResult process(long taskId, LocalDate date, int bucketNo, Map<String, String> catalog) {
-        return process(taskId, date, bucketNo, catalog, null);
+        return process(taskId, date, bucketNo, catalog, "msg_flow_log_request partition(p"
+                + date.toString().replace("-", "") + ")");
     }
 
     public ParseBucketResult process(long taskId, LocalDate date, int bucketNo, Map<String, String> catalog,

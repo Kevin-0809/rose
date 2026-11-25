@@ -30,7 +30,8 @@ public class ParseTaskService {
     }
 
     public long create(LocalDate date, int parallelism) {
-        return create(date, parallelism, null);
+        return create(date, parallelism, "msg_flow_log_request partition(p"
+                + date.toString().replace("-", "") + ")");
     }
 
     public long create(LocalDate date, int parallelism, String sourceTable) {

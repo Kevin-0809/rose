@@ -10,7 +10,7 @@
                 <div class="actions"><form th:if="${task != null and (task.status == 'FAILED' or task.status == 'RUNNING')}" method="post" th:action="@{/messages/request-parse/{id}/resume(id=${task.taskId})}"><button class="btn primary" type="submit">续跑未完成分桶</button></form><a class="btn" href="/messages/request-parse">新建任务</a></div>
             </div>
             <section class="panel" th:if="${task}">
-                <p class="muted" th:text="'源表：' + (${task.sourceTable} ?: 'msg_flow_log_request（按日期分区）')"></p>
+                <p class="muted" th:text="'源表：' + ${task.sourceTable}"></p>
                 <div class="cards"><div class="card"><div class="label">状态</div><div id="status" class="value" th:text="${task.status}"></div></div><div class="card"><div class="label">分桶进度</div><div id="buckets" class="value" th:text="${task.completedBucketCount} + ' / ' + ${task.totalBucketCount}"></div></div><div class="card"><div class="label">已处理</div><div id="processed" class="value" th:text="${task.processedCount}"></div></div><div class="card"><div class="label">解析成功</div><div id="success" class="value" th:text="${task.successCount}"></div></div><div class="card"><div class="label">错误数</div><div id="errors" class="value" th:text="${task.errorCount}"></div></div></div>
             </section>
             <section class="panel" th:unless="${task}"><p class="muted">未找到任务。</p></section>
