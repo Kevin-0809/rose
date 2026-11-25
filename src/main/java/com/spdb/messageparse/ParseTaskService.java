@@ -30,6 +30,11 @@ public class ParseTaskService {
     }
 
     public long create(LocalDate date, int parallelism) {
+        return create(date, parallelism, null);
+    }
+
+    public long create(LocalDate date, int parallelism, String sourceTable) {
+        String normalizedTable = ParseSourceTable.normalize(sourceTable);
         if (date == null) {
             throw new IllegalArgumentException("请选择处理日期");
         }
@@ -39,11 +44,12 @@ public class ParseTaskService {
         Long taskId = transactionTemplate.execute(status -> {
             KeyHolder holder = new GeneratedKeyHolder();
             jdbc.update("""
-                    insert into msg_flow_request_parse_task(process_date, parallelism, status, total_bucket_count)
-                    values (:processDate, :parallelism, 'CREATED', :bucketCount)
+                    insert into msg_flow_request_parse_task(process_date, parallelism, status, total_bucket_count, source_table)
+                    values (:processDate, :parallelism, 'CREATED', :bucketCount, :sourceTable)
                     """, new MapSqlParameterSource()
                     .addValue("processDate", Date.valueOf(date))
                     .addValue("parallelism", parallelism)
+                    .addValue("sourceTable", normalizedTable)
                     .addValue("bucketCount", BUCKET_COUNT), holder, new String[]{"task_id"});
             Number key = holder.getKey();
             if (key == null) {
@@ -70,7 +76,8 @@ public class ParseTaskService {
                 new MapSqlParameterSource("taskId", taskId), rs -> rs.next() ? new ParseTaskRow(
                         rs.getLong("task_id"), rs.getDate("process_date").toLocalDate(), rs.getInt("parallelism"),
                         rs.getString("status"), rs.getInt("total_bucket_count"), rs.getInt("completed_bucket_count"),
-                        rs.getLong("processed_count"), rs.getLong("success_count"), rs.getLong("error_count")) : null);
+                        rs.getLong("processed_count"), rs.getLong("success_count"), rs.getLong("error_count"),
+                        rs.getString("source_table")) : null);
     }
 
     public void resume(long taskId) {

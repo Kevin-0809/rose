@@ -20,6 +20,28 @@ import static org.mockito.Mockito.*;
 
 class ParseBucketProcessorTest {
     @Test
+    void queriesSelectedTableWithoutDefaultPartition() throws Exception {
+        NamedParameterJdbcTemplate source = mock(NamedParameterJdbcTemplate.class);
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        when(source.getJdbcTemplate()).thenReturn(jdbc);
+        java.sql.Connection connection = mock(java.sql.Connection.class);
+        when(connection.prepareStatement(any(String.class), anyInt(), anyInt()))
+                .thenReturn(mock(java.sql.PreparedStatement.class));
+        doAnswer(invocation -> {
+            invocation.<PreparedStatementCreator>getArgument(0).createPreparedStatement(connection);
+            return null;
+        }).when(jdbc).query(any(PreparedStatementCreator.class), any(RowCallbackHandler.class));
+        ParseBucketProcessor processor = new ParseBucketProcessor(mock(DataSource.class), source,
+                mock(NamedParameterJdbcTemplate.class), mock(PlatformTransactionManager.class), new RequestMessageParser());
+
+        assertThat(processor.process(1L, LocalDate.of(2026, 11, 25), 0, Map.of(), "bxds.request_filtered"))
+                .isEqualTo(new ParseBucketResult(0, 0, 0));
+        verify(connection).prepareStatement(argThat(sql -> sql.contains("from bxds.request_filtered")
+                        && !sql.contains("partition") && !sql.contains("msg_flow_log_request")),
+                eq(ResultSet.TYPE_FORWARD_ONLY), eq(ResultSet.CONCUR_READ_ONLY));
+    }
+
+    @Test
     void writesRequestWithoutReadingResponseOrRegisteringReturnCode() throws Exception {
         NamedParameterJdbcTemplate source = mock(NamedParameterJdbcTemplate.class);
         JdbcTemplate sourceJdbc = mock(JdbcTemplate.class);

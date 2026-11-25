@@ -31,13 +31,15 @@ public class MessageParseController {
     @PostMapping("/messages/request-parse/start")
     public String start(@RequestParam String processDate,
                         @RequestParam(defaultValue = "16") int parallelism,
+                        @RequestParam(required = false) String sourceTable,
                         Model model) {
         try {
-            long taskId = taskService.create(LocalDate.parse(processDate), parallelism);
+            long taskId = taskService.create(LocalDate.parse(processDate), parallelism, sourceTable);
             return "redirect:/messages/request-parse/" + taskId;
         } catch (IllegalArgumentException e) {
             model.addAttribute("active", "message-request-parse");
             model.addAttribute("defaultDate", processDate);
+            model.addAttribute("sourceTable", sourceTable);
             model.addAttribute("error", e.getMessage());
             return "messages/request-parse";
         }

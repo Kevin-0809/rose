@@ -13,6 +13,7 @@ create table if not exists msg_flow_request_parse (
 create table if not exists msg_flow_request_parse_task (
     task_id bigserial primary key,
     process_date date not null,
+    source_table varchar(257),
     parallelism integer not null,
     status varchar(32) not null default 'CREATED',
     total_bucket_count integer not null default 6000,
@@ -28,6 +29,8 @@ create table if not exists msg_flow_request_parse_task (
     constraint ck_msg_flow_parse_task_status check (status in ('CREATED','RUNNING','COMPLETED','FAILED')),
     constraint ck_msg_flow_parse_task_parallelism check (parallelism between 1 and 64)
 );
+
+alter table msg_flow_request_parse_task add column if not exists source_table varchar(257);
 
 create unique index if not exists uk_msg_flow_parse_task_active_date
     on msg_flow_request_parse_task(process_date)

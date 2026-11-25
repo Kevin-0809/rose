@@ -121,7 +121,7 @@ class ParseTaskRunnerTest {
         ParseBucketProcessor bucketProcessor = mock(ParseBucketProcessor.class);
         ThreadPoolTaskExecutor executor = mock(ThreadPoolTaskExecutor.class);
         ParseTaskRow task = new ParseTaskRow(42L, java.time.LocalDate.of(2026, 11, 24), 2,
-                "CREATED", 2, 0, 0, 0, 0);
+                "CREATED", 2, 0, 0, 0, 0, "bxds.request_filtered");
         List<Map<String, String>> catalogs = new ArrayList<>();
         when(taskService.task(42L)).thenReturn(task);
         when(taskService.markRunning(42L)).thenReturn(true);
@@ -129,7 +129,8 @@ class ParseTaskRunnerTest {
         when(taskService.tryStartBucket(42L, 1)).thenReturn(true);
         when(taskService.tryStartBucket(42L, 2)).thenReturn(true);
         when(taskService.hasFailedBuckets(42L)).thenReturn(false);
-        when(bucketProcessor.process(any(Long.class), any(java.time.LocalDate.class), any(Integer.class), any(Map.class)))
+        when(bucketProcessor.process(any(Long.class), any(java.time.LocalDate.class), any(Integer.class), any(Map.class),
+                org.mockito.ArgumentMatchers.eq("bxds.request_filtered")))
                 .thenAnswer(invocation -> {
                     catalogs.add(invocation.getArgument(3));
                     return new ParseBucketResult(0, 0, 0);

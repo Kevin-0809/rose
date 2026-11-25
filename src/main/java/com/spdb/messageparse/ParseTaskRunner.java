@@ -58,7 +58,8 @@ public class ParseTaskRunner {
             return;
         }
         try {
-            ParseBucketResult result = bucketProcessor.process(task.taskId(), task.processDate(), bucketNo, catalog);
+            ParseBucketResult result = bucketProcessor.process(task.taskId(), task.processDate(), bucketNo, catalog,
+                    task.sourceTable());
             taskService.completeBucket(task.taskId(), bucketNo, result);
         } catch (Exception e) {
             taskService.failBucket(task.taskId(), bucketNo, e.getMessage());

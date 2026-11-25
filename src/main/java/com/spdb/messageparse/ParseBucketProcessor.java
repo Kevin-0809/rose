@@ -37,13 +37,18 @@ public class ParseBucketProcessor {
     }
 
     public ParseBucketResult process(long taskId, LocalDate date, int bucketNo, Map<String, String> catalog) {
+        return process(taskId, date, bucketNo, catalog, null);
+    }
+
+    public ParseBucketResult process(long taskId, LocalDate date, int bucketNo, Map<String, String> catalog,
+                                     String sourceTable) {
         List<RequestRow> batch = new ArrayList<>(BATCH_SIZE);
         Counters counters = new Counters();
         String sql = """
                 select source_ip, trans_id, txn_code, txn_time, message_type, request_message
-                  from msg_flow_log_request partition (p%s)
+                  from %s
                  where mod(ora_hash(trans_id), ?) = ?
-                """.formatted(date.toString().replace("-", ""));
+                """.formatted(ParseSourceTable.expression(sourceTable, date));
         try {
             sourceJdbc.query(connection -> {
                 PreparedStatement statement = connection.prepareStatement(sql,
