@@ -14,6 +14,8 @@ import org.springframework.stereotype.Component;
 public class RequestMessageParser {
     private static final int SOP_TRAN_SEQ_OFFSET = 93;
     private static final int SOP_TRAN_SEQ_LENGTH = 12;
+    private static final int SOP_TRAN_DATE_OFFSET = 105;
+    private static final int SOP_TRAN_DATE_LENGTH = 8;
 
     private final com.fasterxml.jackson.core.JsonFactory jsonFactory;
 
@@ -183,7 +185,15 @@ public class RequestMessageParser {
         if (tranSeqNo.isBlank()) {
             throw new MessageParseException("SOP报文TranSeqNo为空");
         }
-        return new ParsedMessage(tranSeqNo, tranSeqNo.substring(0, 3));
+        String tranDate = null;
+        if (message.length >= SOP_TRAN_DATE_OFFSET + SOP_TRAN_DATE_LENGTH) {
+            String value = new String(message, SOP_TRAN_DATE_OFFSET, SOP_TRAN_DATE_LENGTH,
+                    StandardCharsets.US_ASCII).trim();
+            if (!value.isEmpty()) {
+                tranDate = value;
+            }
+        }
+        return new ParsedMessage(tranSeqNo, tranSeqNo.substring(0, 3), tranDate);
     }
 
     private ParsedMessage requireValues(String tranSeqNo, String consumerSysId, String tranDate) {

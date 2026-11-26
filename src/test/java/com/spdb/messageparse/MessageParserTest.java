@@ -190,5 +190,28 @@ class MessageParserTest {
 
         assertThat(result.tranSeqNo()).isEqualTo("998090003539");
         assertThat(result.consumerSysId()).isEqualTo("998");
+        assertThat(result.tranDate()).isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"sop", "sop2cbsp"})
+    void readsSopDateFromBytes105Through112(String type) {
+        byte[] message = new byte[120];
+        byte[] header = "99809000353920261105".getBytes(StandardCharsets.US_ASCII);
+        System.arraycopy(header, 0, message, 93, header.length);
+        message[113] = '9';
+
+        assertThat(parser.parse(type, message))
+                .isEqualTo(new ParsedMessage("998090003539", "998", "20261105"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"        ", "\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000"})
+    void treatsEmptySopDateAsNull(String date) {
+        byte[] message = new byte[113];
+        System.arraycopy("998090003539".getBytes(StandardCharsets.US_ASCII), 0, message, 93, 12);
+        System.arraycopy(date.getBytes(StandardCharsets.US_ASCII), 0, message, 105, 8);
+
+        assertThat(parser.parse("sop", message).tranDate()).isNull();
     }
 }
