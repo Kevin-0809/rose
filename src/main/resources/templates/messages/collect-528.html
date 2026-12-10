@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>528报文采集</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div class="app-shell" th:attr="data-active=${active}">
+  <div th:replace="~{fragments/layout :: sidebar(${active})}"></div>
+  <div class="app-workspace">
+    <div th:replace="~{fragments/layout :: workspaceBar}"></div>
+    <main class="shell layout-frame">
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">528 Message Collect</div>
+      <h1>528报文采集</h1>
+      <p class="muted">按流水序号或四位交易码从 528 的 bjybw 表读取 SOP 请求报文，写入报文流水表。</p>
+    </div>
+  </div>
+
+  <section class="panel" th:if="${error}">
+    <p class="error-text" th:text="${error}">采集失败</p>
+  </section>
+
+  <form class="panel" method="post" action="/messages/collect-528" th:object="${form}">
+    <div class="section-title">
+      <div>
+        <div class="eyebrow">Condition</div>
+        <h2>采集条件</h2>
+      </div>
+    </div>
+    <div class="filter-grid">
+      <div class="span-2">
+        <label>来源IP</label>
+        <input name="sourceIp" th:value="*{sourceIp}" maxlength="64" required>
+      </div>
+      <div>
+        <label>流水序号 jioyno（可选）</label>
+        <input name="jioyno" th:value="*{jioyno}" maxlength="18"
+               placeholder="填写后只采集该条记录">
+      </div>
+      <div>
+        <label>响应码类别</label>
+        <select name="responseCategory">
+          <option value="SUCCESS" th:selected="*{responseCategory != 'ALL'}">仅成功（yycwdm = AAAAAAA）</option>
+          <option value="ALL" th:selected="*{responseCategory == 'ALL'}">全量（不过滤响应码）</option>
+        </select>
+      </div>
+      <div class="span-2">
+        <label>四位交易码（可选）</label>
+        <textarea name="tranCodes" rows="4" th:text="*{tranCodes}"
+                  placeholder="不填流水序号时必填；支持逗号、空格或换行分隔"></textarea>
+      </div>
+      <div class="actions span-2">
+        <button class="btn primary" type="submit">开始采集</button>
+      </div>
+    </div>
+    <p class="muted">流水序号和四位交易码可单独使用，也可组合过滤；每次采集都会重新读取源表，不做重复处理，报文解析失败的记录会跳过并计入错误。</p>
+  </form>
+
+  <section class="panel" th:if="${result != null}">
+    <div class="section-title">
+      <div>
+        <div class="eyebrow">Result</div>
+        <h2>采集结果</h2>
+      </div>
+    </div>
+    <div class="filter-grid">
+      <div>
+        <label>读取行数</label>
+        <p th:text="${result.scannedRows()}">0</p>
+      </div>
+      <div>
+        <label>写入行数</label>
+        <p th:text="${result.insertedRows()}">0</p>
+      </div>
+      <div>
+        <label>跳过行数</label>
+        <p th:text="${result.skippedRows()}">0</p>
+      </div>
+    </div>
+    <p class="muted" th:if="${!result.fallbackTranCodes().isEmpty()}"
+       th:text="|以下交易码未在 tp_online_service_in 找到映射，已按四位码兜底：${#strings.listJoin(result.fallbackTranCodes(), ', ')}|">
+      交易码兜底
+    </p>
+    <div class="table-wrap" th:if="${result.hasErrors()}">
+      <table>
+        <thead>
+        <tr><th>跳过原因（最多显示 50 条）</th></tr>
+        </thead>
+        <tbody>
+        <tr th:each="item : ${result.errors()}">
+          <td th:text="${item}"></td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+  </div>
+</div>
+<div th:replace="~{fragments/layout :: sidebarScript}"></div>
+</body>
+</html>

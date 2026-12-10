@@ -47,6 +47,10 @@ class LayoutTemplateTest {
         assertThat(sectionForGroup(html, "operations"))
                 .contains("/messages/flow-logs")
                 .contains("/messages/flow-logs/new")
+                .contains("/messages/collect-528")
+                .contains("528报文采集")
+                .contains("/messages/cbs-records")
+                .contains("bjybw查询")
                 .contains("/migration/commands")
                 .contains("/migration/sql-commands");
         assertThat(hasClassToken(html, "nav", "nav")).isFalse();
@@ -118,6 +122,9 @@ class LayoutTemplateTest {
                 "/templates/samples/field-diffs.html",
                 "/templates/messages/flow-logs.html",
                 "/templates/messages/flow-log-entry.html",
+                "/templates/messages/collect-528.html",
+                "/templates/messages/cbs-records.html",
+                "/templates/messages/cbs-record-detail.html",
                 "/templates/migration/commands.html",
                 "/templates/migration/sql-commands.html",
                 "/templates/migration/progress.html"

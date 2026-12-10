@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>bjybw 报文查询</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+<div class="app-shell" th:attr="data-active=${active}">
+  <div th:replace="~{fragments/layout :: sidebar(${active})}"></div>
+  <div class="app-workspace">
+    <div th:replace="~{fragments/layout :: workspaceBar}"></div>
+    <main class="shell layout-frame">
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">528 Records</div>
+      <h1>bjybw 报文查询</h1>
+      <p class="muted">查询 528 的 bjybw 交易记录，并查看原始 SOP 报文。</p>
+    </div>
+  </div>
+
+  <section class="panel" th:if="${error}">
+    <p class="error-text" th:text="${error}">查询条件有误</p>
+  </section>
+
+  <form class="panel filters" method="get" action="/messages/cbs-records">
+    <div class="filter-grid">
+      <div>
+        <label>流水序号</label>
+        <input name="jioyno" th:value="${search.cleanJioyno()}" placeholder="精确匹配">
+      </div>
+      <div>
+        <label>交易日期起</label>
+        <input name="dateFrom" th:value="${search.cleanDateFrom()}" placeholder="YYYYMMDD" maxlength="8">
+      </div>
+      <div>
+        <label>交易日期止</label>
+        <input name="dateTo" th:value="${search.cleanDateTo()}" placeholder="YYYYMMDD" maxlength="8">
+      </div>
+      <div class="span-2">
+        <label>四位交易码</label>
+        <input name="tranCodes" th:value="${search.cleanTranCodes()}"
+               placeholder="多个交易码用逗号、空格或换行分隔">
+      </div>
+      <div>
+        <label>响应码</label>
+        <select name="responseCategory">
+          <option value="ALL" th:selected="${search.cleanResponseCategory() == 'ALL'}">全部</option>
+          <option value="SUCCESS" th:selected="${search.cleanResponseCategory() == 'SUCCESS'}">成功（AAAAAAA）</option>
+          <option value="FAILED" th:selected="${search.cleanResponseCategory() == 'FAILED'}">非成功</option>
+        </select>
+      </div>
+      <div>
+        <label>柜员号</label>
+        <input name="tellerNo" th:value="${search.cleanTellerNo()}" maxlength="8">
+      </div>
+      <div>
+        <label>柜员流水</label>
+        <input name="guiyls" th:value="${search.cleanGuiyls()}" maxlength="12">
+      </div>
+      <div>
+        <label>交易流水</label>
+        <input name="jioyls" th:value="${search.cleanJioyls()}" maxlength="12">
+      </div>
+      <div class="actions">
+        <button class="btn primary" type="submit">查询</button>
+        <a class="btn" href="/messages/cbs-records">重置</a>
+      </div>
+    </div>
+    <div th:replace="~{fragments/layout :: pager(${result})}"></div>
+  </form>
+
+  <section class="panel table-wrap">
+    <table>
+      <thead>
+      <tr>
+        <th>流水序号</th><th>交易日期</th><th>交易时间</th><th>交易码</th><th>柜员</th>
+        <th>柜员流水</th><th>交易流水</th><th>响应码</th><th>处理标志</th><th>记录状态</th>
+        <th>jyzosj</th><th>maczsj</th><th>操作</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr th:each="row : ${result.rows()}">
+        <td th:text="${row.jioyno()}"></td>
+        <td th:text="${row.jioyrq()}"></td>
+        <td th:text="${row.jioysj()}"></td>
+        <td th:text="${row.jiaoym()}"></td>
+        <td th:text="${row.jio1gy()}"></td>
+        <td th:text="${row.guiyls()}"></td>
+        <td th:text="${row.jioyls()}"></td>
+        <td th:text="${row.yycwdm()}"></td>
+        <td th:text="${row.chlibz()}"></td>
+        <td th:text="${row.jiluzt()}"></td>
+        <td th:text="${row.jyzosj()}"></td>
+        <td th:text="${row.maczsj()}"></td>
+        <td class="actions">
+          <a class="btn" th:href="@{/messages/cbs-records/{id}(id=${row.jioyno()})}">详情</a>
+        </td>
+      </tr>
+      </tbody>
+    </table>
+    <p class="muted" th:if="${result.rows().isEmpty()}">未查询到数据。</p>
+  </section>
+</main>
+  </div>
+</div>
+<div th:replace="~{fragments/layout :: sidebarScript}"></div>
+</body>
+</html>
