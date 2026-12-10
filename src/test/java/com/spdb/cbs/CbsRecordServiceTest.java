@@ -83,6 +83,16 @@ class CbsRecordServiceTest {
     }
 
     @Test
+    void treatsTranCodeCaseInsensitively() {
+        mapping("a1b2", "Svc.A1B2");
+        insert(1L, "20261201", "a1b2", "AAAAAAA", "T001", packet());
+
+        assertThat(service.search(search(null, null, "A1B2", "ALL", null, null),
+                new PageRequestParams(1, 20)).total()).isEqualTo(1);
+        assertThat(service.detail(1L).orElseThrow().txnCodePreview()).isEqualTo("SvcA1B2&sop");
+    }
+
+    @Test
     void paginatesWithDescendingJioyno() {
         for (int index = 1; index <= 25; index++) {
             insert(index, "20261201", "2101", "AAAAAAA", "T001", packet());

@@ -158,11 +158,11 @@ class CbsMessageCollectServiceTest {
     }
 
     @Test
-    void collectsAlphanumericTranCodeIgnoringInputCase() {
-        mapping("A1B2", "Svc.A1B2");
-        insertSource(1L, "A1B2", "AAAAAAA", "T001", packet(1, 2, 3, 9132));
+    void collectsLowercaseTranCodeCaseInsensitively() {
+        mapping("a1b2", "Svc.A1B2");
+        insertSource(1L, "a1b2", "AAAAAAA", "T001", packet(1, 2, 3, 9132));
 
-        service.collect(new CbsCollectForm("10.0.0.1", null, "a1b2", "SUCCESS"));
+        service.collect(new CbsCollectForm("10.0.0.1", null, "A1B2", "SUCCESS"));
 
         assertThat(targetJdbc.getJdbcTemplate().queryForObject(
                 "select txn_code from msg_flow_log_request", String.class))

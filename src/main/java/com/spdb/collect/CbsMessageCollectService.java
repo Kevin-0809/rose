@@ -95,10 +95,10 @@ public class CbsMessageCollectService {
         }
         Map<String, String> esfServiceCodes = new LinkedHashMap<>();
         jdbc.query("""
-                select trim(tran_code) as tran_code,
+                select upper(trim(tran_code)) as tran_code,
                        trim(esf_service_code) as esf_service_code
                 from tp_online_service_in
-                where trim(tran_code) in (:tranCodes)
+                where upper(trim(tran_code)) in (:tranCodes)
                 order by tran_code, esf_service_code
                 """, new MapSqlParameterSource("tranCodes", tranCodes), rs -> {
             String tranCode = rs.getString("tran_code");
@@ -118,12 +118,13 @@ public class CbsMessageCollectService {
         }
         if (!tranCodes.isEmpty()) {
             String placeholders = String.join(", ", Collections.nCopies(tranCodes.size(), "?"));
-            conditions.add("trim(jiaoym) in (" + placeholders + ")");
+            conditions.add("upper(trim(jiaoym)) in (" + placeholders + ")");
         }
         if (successOnly) {
             conditions.add("trim(yycwdm) = '" + SUCCESS_RESPONSE_CODE + "'");
         }
-        StringBuilder sql = new StringBuilder("select jioyno, trim(jiaoym) as tran_code, jio1gy, yuansj from ")
+        StringBuilder sql = new StringBuilder(
+                "select jioyno, upper(trim(jiaoym)) as tran_code, jio1gy, yuansj from ")
                 .append(sourceTable);
         if (!conditions.isEmpty()) {
             sql.append(" where ").append(String.join(" and ", conditions));

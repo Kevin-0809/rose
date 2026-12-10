@@ -16,6 +16,7 @@ import java.io.InputStream;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 @Service
@@ -133,7 +134,7 @@ public class CbsRecordService {
         }
         List<String> tranCodes = search.tranCodeList();
         if (!tranCodes.isEmpty()) {
-            where.append(" and trim(jiaoym) in (:tranCodes)");
+            where.append(" and upper(trim(jiaoym)) in (:tranCodes)");
             params.addValue("tranCodes", tranCodes);
         }
         String category = search.cleanResponseCategory();
@@ -209,11 +210,11 @@ public class CbsRecordService {
     }
 
     private String txnCodePreview(String tranCode) {
-        String code = tranCode == null ? "" : tranCode;
+        String code = tranCode == null ? "" : tranCode.trim().toUpperCase(Locale.ROOT);
         List<String> esfServiceCodes = jdbc.queryForList("""
                         select trim(esf_service_code)
                         from tp_online_service_in
-                        where trim(tran_code) = :tranCode
+                        where upper(trim(tran_code)) = :tranCode
                         order by trim(esf_service_code)
                         """,
                 new MapSqlParameterSource("tranCode", code), String.class);
