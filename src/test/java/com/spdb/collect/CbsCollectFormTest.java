@@ -22,6 +22,14 @@ class CbsCollectFormTest {
     }
 
     @Test
+    void parsesAlphanumericTranCodesAndUppercasesLetters() {
+        CbsCollectForm form = new CbsCollectForm("10.0.0.1", null, "a0b1, Z999，a0b1", "ALL");
+
+        assertThat(form.tranCodeList()).containsExactly("A0B1", "Z999");
+        assertThat(form.validationError()).isNull();
+    }
+
+    @Test
     void allowsJioynoOnlyWithoutTranCodes() {
         CbsCollectForm form = new CbsCollectForm("10.0.0.1", "123456", "", "ALL");
 
@@ -58,7 +66,14 @@ class CbsCollectFormTest {
     void rejectsNonFourDigitTranCode() {
         CbsCollectForm form = new CbsCollectForm("10.0.0.1", null, "21", "ALL");
 
-        assertThat(form.validationError()).contains("四位数字");
+        assertThat(form.validationError()).contains("四位字母或数字");
+    }
+
+    @Test
+    void rejectsTranCodeWithSymbols() {
+        CbsCollectForm form = new CbsCollectForm("10.0.0.1", null, "A0-1", "ALL");
+
+        assertThat(form.validationError()).contains("四位字母或数字");
     }
 
     @Test

@@ -18,6 +18,15 @@ class CbsRecordSearchTest {
     }
 
     @Test
+    void parsesAlphanumericTranCodesAndUppercasesLetters() {
+        CbsRecordSearch search = new CbsRecordSearch(null, null, null,
+                "a0b1, Z999，a0b1", "ALL", null, null, null);
+
+        assertThat(search.tranCodeList()).containsExactly("A0B1", "Z999");
+        assertThat(search.validationError()).isNull();
+    }
+
+    @Test
     void rejectsInvalidJioyno() {
         CbsRecordSearch search = new CbsRecordSearch("ABC", null, null, null, null, null, null, null);
 
@@ -37,7 +46,7 @@ class CbsRecordSearchTest {
     @Test
     void rejectsInvalidTranCodeAndCategory() {
         assertThat(new CbsRecordSearch(null, null, null, "210", null, null, null, null)
-                .validationError()).contains("四位数字");
+                .validationError()).contains("四位字母或数字");
         assertThat(new CbsRecordSearch(null, null, null, null, "UNKNOWN", null, null, null)
                 .validationError()).contains("响应码类别");
     }

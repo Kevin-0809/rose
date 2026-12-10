@@ -157,6 +157,18 @@ class CbsMessageCollectServiceTest {
                 .insertedRows()).isZero();
     }
 
+    @Test
+    void collectsAlphanumericTranCodeIgnoringInputCase() {
+        mapping("A1B2", "Svc.A1B2");
+        insertSource(1L, "A1B2", "AAAAAAA", "T001", packet(1, 2, 3, 9132));
+
+        service.collect(new CbsCollectForm("10.0.0.1", null, "a1b2", "SUCCESS"));
+
+        assertThat(targetJdbc.getJdbcTemplate().queryForObject(
+                "select txn_code from msg_flow_log_request", String.class))
+                .isEqualTo("SvcA1B2&sop");
+    }
+
     private void mapping(String tranCode, String esfServiceCode) {
         targetJdbc.getJdbcTemplate().update(
                 "insert into tp_online_service_in (tran_code, esf_service_code) values (?, ?)",

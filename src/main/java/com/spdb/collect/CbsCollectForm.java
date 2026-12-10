@@ -54,7 +54,7 @@ public record CbsCollectForm(
         for (String part : tranCodes.split("[,，;；\\s]+")) {
             String code = part.trim();
             if (!code.isEmpty()) {
-                codes.add(code);
+                codes.add(code.toUpperCase(Locale.ROOT));
             }
         }
         return new ArrayList<>(codes);
@@ -80,8 +80,8 @@ public record CbsCollectForm(
             return "四位交易码不能超过" + MAX_TRAN_CODE_COUNT + "个";
         }
         for (String code : codes) {
-            if (!code.matches("\\d{4}")) {
-                return "交易码必须是四位数字：" + code;
+            if (!code.matches("[0-9A-Z]{4}")) {
+                return "交易码必须是四位字母或数字：" + code;
             }
         }
         String category = cleanResponseCategory();
